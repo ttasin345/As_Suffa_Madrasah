@@ -30,12 +30,18 @@ function json(body: unknown, status = 200) {
   });
 }
 
-const r2 = new AwsClient({
-  accessKeyId: Deno.env.get("R2_ACCESS_KEY_ID")!,
-  secretAccessKey: Deno.env.get("R2_SECRET_ACCESS_KEY")!,
-  service: "s3",
-  region: "auto",
-});
+// Until the four R2 secrets are set, the function answers with a clear
+// "file storage is not set up yet" instead of crashing on start-up.
+const r2Ready = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"]
+  .every((name) => !!Deno.env.get(name));
+const r2 = r2Ready
+  ? new AwsClient({
+    accessKeyId: Deno.env.get("R2_ACCESS_KEY_ID")!,
+    secretAccessKey: Deno.env.get("R2_SECRET_ACCESS_KEY")!,
+    service: "s3",
+    region: "auto",
+  })
+  : null;
 const endpoint =
   `https://${Deno.env.get("R2_ACCOUNT_ID")}.r2.cloudflarestorage.com/${Deno.env.get("R2_BUCKET")}`;
 
@@ -65,6 +71,7 @@ Deno.serve(async (req) => {
   }
   const key = body.key ?? "";
   if (!SAFE_KEY.test(key) || key.includes("..")) return json({ error: "bad file name" }, 400);
+  if (!r2) return json({ error: "file storage is not set up yet" }, 503);
 
   if (body.action === "upload") {
     const isStaff = profile.role === "teacher" || profile.role === "admin";

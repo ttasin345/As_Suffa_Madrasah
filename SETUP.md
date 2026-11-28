@@ -1,13 +1,19 @@
 # Setting up the online services
 
-## Quick checklist (only you can do these)
+## Quick checklist
 
-1. Create a free Supabase account and project → step 1
-2. Paste `supabase/setup_all.sql` into the SQL Editor and click Run → step 2
-3. Turn on Phone sign-in and add test numbers (free) → step 3
-4. Turn on R2 in Cloudflare (card needed, stays free), then create the bucket and an API token → step 4
-5. Paste the `files` function into Supabase and add its 4 secrets → step 5
-6. Send Claude the **Project URL** and **publishable key** → step 6
+Already done (project `ftywzpjdhhmupkgcyrap`):
+
+- ~~Create the Supabase project~~ (step 1)
+- ~~Create the tables, rules, courses and first office account~~ (step 2)
+- ~~Deploy the `files` function~~ (step 5, first half)
+- ~~Put the Project URL and publishable key into the app~~ (step 6, now built in via `lib/config.dart`)
+
+Still for you to do:
+
+1. Turn on Phone sign-in and add test numbers (free) → step 3
+2. Turn on R2 in Cloudflare (card needed, stays free), then create the bucket and an API token → step 4
+3. Add the 4 R2 secrets to the `files` function → step 5, part 3. Until then, uploads and downloads answer "file storage is not set up yet" and everything else works.
 
 Everything else (tables, rules, courses, the first office account, and all the app screens) is already done.
 
