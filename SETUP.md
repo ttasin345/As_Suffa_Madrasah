@@ -1,5 +1,16 @@
 # Setting up the online services
 
+## Quick checklist (only you can do these)
+
+1. Create a free Supabase account and project → step 1
+2. Paste `supabase/setup_all.sql` into the SQL Editor and click Run → step 2
+3. Turn on Phone sign-in and add test numbers (free) → step 3
+4. Turn on R2 in Cloudflare (card needed, stays free), then create the bucket and an API token → step 4
+5. Paste the `files` function into Supabase and add its 4 secrets → step 5
+6. Send Claude the **Project URL** and **publishable key** → step 6
+
+Everything else (tables, rules, courses, the first office account, and all the app screens) is already done.
+
 The app uses two services:
 
 - **Supabase** stores accounts, courses, homework, marks, messages, fees and admissions.
@@ -22,12 +33,12 @@ Nothing, if you stay within the free limits:
 1. Sign up at <https://supabase.com> and click **New project**.
 2. Name it `assuffah`, pick the **Singapore** or **Mumbai** region (closest to Bangladesh), and save the database password somewhere safe.
 
-## 2. Create the tables
+## 2. Create the tables (one paste)
 
 1. In the project, open **SQL Editor** and click **New query**.
-2. Paste the whole of [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) and click **Run**.
-3. Open [`supabase/seed.sql`](supabase/seed.sql). On its last lines, replace `8801XXXXXXXXX` with the principal's mobile number (start with 880 and drop the first 0, for example `8801758000000`).
-4. Paste it into a new query and click **Run**. This adds both courses and the first office account.
+2. Paste the whole of [`supabase/setup_all.sql`](supabase/setup_all.sql) and click **Run**.
+
+This creates every table and access rule, adds both courses with their lessons, and makes the principal's number from the website (01758-112060) the first office account. To use a different number, change `8801758112060` near the end before you run it.
 
 ## 3. Turn on phone sign-in (free while developing)
 
@@ -79,7 +90,7 @@ The phone and PC apps don't need this.
 
 ## 8. First sign-in, then everything else happens in the app
 
-1. Sign in with the principal's number (the one in `seed.sql`).
+1. Sign in with the principal's number (01758-112060, unless you changed it). While developing, add it as a test number in step 3.
 2. **Teachers tab:** add each teacher's name and number. They can sign in after that.
 3. **Batches tab:** create the batches (course, brothers or sisters, teacher). Use **Add class** to set class times and Zoom/Meet links. A class can repeat every week.
 4. Teachers then use their own **Lessons** tab to upload recordings and PDFs, and **Homework / Quiz** to set work.
