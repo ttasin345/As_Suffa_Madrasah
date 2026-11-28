@@ -9,6 +9,14 @@ Until both are set up, the app runs in **demo mode** with sample data.
 
 > Never paste a **secret** key (Supabase `service_role` / secret key, or the R2 secret access key) into a chat or into the app. Those go only into the Supabase dashboard, as described below.
 
+## What it costs while developing
+
+Nothing, if you stay within the free limits:
+
+- **Supabase free plan:** 500 MB database, 50,000 monthly users and 500,000 Edge Function calls a month. A free project pauses after a week with no use. Click **Restore** in the dashboard to wake it.
+- **Cloudflare R2 free tier:** 10 GB of storage, 1 million uploads and 10 million downloads a month, and no fee for downloads.
+- **Sign-in:** free with Supabase test phone numbers (step 3). Real SMS is the only paid part, and it can wait until launch.
+
 ## 1. Create the Supabase project
 
 1. Sign up at <https://supabase.com> and click **New project**.
@@ -21,13 +29,15 @@ Until both are set up, the app runs in **demo mode** with sample data.
 3. Open [`supabase/seed.sql`](supabase/seed.sql). On its last lines, replace `8801XXXXXXXXX` with the principal's mobile number (start with 880 and drop the first 0, for example `8801758000000`).
 4. Paste it into a new query and click **Run**. This adds both courses and the first office account.
 
-## 3. Turn on phone sign-in
+## 3. Turn on phone sign-in (free while developing)
 
 1. Go to **Authentication → Sign In / Providers → Phone** and switch it on.
-2. Choose an SMS provider (Twilio, Vonage, MessageBird or Textlocal) and enter its details. Each SMS costs a few taka.
-3. **For testing without paying for SMS:** in the same place, under *Test phone numbers and OTPs*, add entries such as `8801758000000=123456`. That number can then sign in with code `123456`.
+2. **While developing (free):** under *Test phone numbers and OTPs*, add the numbers you test with, each with a fixed code, for example `8801758000000=123456`. Those numbers sign in with that code, and no SMS is sent. Supabase still asks you to pick an SMS provider before it saves; choose Twilio and type any placeholder values, because test numbers never use it.
+3. **When you go live (paid):** enter real details for an SMS provider (Twilio, Vonage, MessageBird or Textlocal). Each SMS costs a few taka. The app itself doesn't change.
 
 ## 4. Create the Cloudflare R2 bucket
+
+R2 is free up to 10 GB of files and has no download fees. Cloudflare asks for a card to turn R2 on, but it charges nothing while you stay under the free limits.
 
 1. In the Cloudflare dashboard, open **R2 Object Storage** and click **Create bucket**. Name it `assuffah-files`.
 2. Go to **R2 → Manage API tokens → Create API token**, choose **Object Read & Write**, and limit it to the `assuffah-files` bucket.
