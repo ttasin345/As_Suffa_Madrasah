@@ -26,19 +26,28 @@ It is built with Flutter, so the same code runs on Android, iPhone, Windows, Mac
 - Confirm or reject reported fee payments.
 - See batches, their teachers and their students.
 
+## Online services
+
+The app saves its data in **Supabase**, and its files (recordings, PDF notes) in **Cloudflare R2**. Follow [SETUP.md](SETUP.md) to create both. Until then the app runs in demo mode with sample data.
+
+- `supabase/migrations/0001_init.sql`: tables and access rules. Students see only their own batches, marks and fees, and they can't read quiz answers or mark their own work.
+- `supabase/seed.sql`: the two courses from the website, and the first office account.
+- `supabase/functions/files`: hands out short-lived upload and download links for R2.
+- `supabase/tests`: checks the access rules on a local Postgres.
+
 ## Not done yet
 
-- An online backend (planned: Supabase). Right now all data is sample data held on the device, and it resets when the app restarts.
-- Real SMS-code sign in.
 - Real microphone recording and audio playback. The record button is a placeholder for now.
-- Push notifications for class reminders.
+- Screens for the office to create batches, classes and quizzes, and for teachers to upload lesson recordings and notes. Until then, these are added in the Supabase dashboard.
+- Push notifications for class reminders, and live updating of chat.
 - Certificates, forums, payments inside the app, and a parent view.
 
 ## Running it (for developers)
 
 ```bash
 flutter pub get
-flutter run            # on a connected phone or emulator
+flutter run            # demo mode, on a connected phone or emulator
+flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_KEY=...   # online
 flutter run -d chrome  # in a browser
 flutter test
 ```
@@ -46,6 +55,6 @@ flutter test
 ## Code layout
 
 - `lib/models/`: data types (course, semester, lesson, batch, class, homework, quiz, fee, admission)
-- `lib/data/`: `AppState` (all data and actions) and the sample data
+- `lib/data/`: `AppState` (all data and actions), `Backend` (Supabase calls) and the sample data
 - `lib/screens/student`, `teacher`, `admin`: the screens for each role
 - `lib/widgets/common.dart`: shared widgets and Bangla number/date formatting

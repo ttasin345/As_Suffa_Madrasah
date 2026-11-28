@@ -22,7 +22,11 @@ class _TeacherHomeState extends State<TeacherHome> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_tab]),
-        actions: [IconButton(tooltip: 'বের হোন', icon: const Icon(Icons.logout), onPressed: state.signOut)],
+        actions: [
+          if (!state.isDemo)
+            IconButton(tooltip: 'নতুন তথ্য আনুন', icon: const Icon(Icons.refresh), onPressed: state.refresh),
+          IconButton(tooltip: 'বের হোন', icon: const Icon(Icons.logout), onPressed: state.signOut),
+        ],
       ),
       body: pages[_tab],
       floatingActionButton: _tab == 1

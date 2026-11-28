@@ -39,6 +39,8 @@ class _StudentHomeState extends State<StudentHome> {
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const FeesScreen())),
           ),
+          if (!state.isDemo)
+            IconButton(tooltip: 'নতুন তথ্য আনুন', icon: const Icon(Icons.refresh), onPressed: state.refresh),
           IconButton(
             tooltip: 'বের হোন',
             icon: const Icon(Icons.logout),
@@ -172,14 +174,25 @@ class CourseDetailScreen extends StatelessWidget {
                     ]),
                     onTap: l.recordingUrl == null && l.notesUrl == null
                         ? null
-                        : () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                              content: Text('রেকর্ডিং ও নোট অনলাইন সার্ভার যুক্ত হলে এখানে খুলবে'),
-                            )),
+                        : () => _openLessonFile(context, l),
                   ),
               ],
             ),
         ],
       ),
     );
+  }
+
+  Future<void> _openLessonFile(BuildContext context, Lesson l) async {
+    final state = AppScope.of(context);
+    if (state.isDemo) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('ডেমোতে রেকর্ডিং ও নোট খোলে না'),
+      ));
+      return;
+    }
+    final key = l.recordingUrl ?? l.notesUrl!;
+    final url = await state.fileUrl(key);
+    if (url != null && context.mounted) await openLink(context, url);
   }
 }

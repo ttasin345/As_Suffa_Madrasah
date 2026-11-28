@@ -162,12 +162,15 @@ class QuizQuestion {
   const QuizQuestion({
     required this.question,
     required this.options,
-    required this.correctIndex,
+    this.correctIndex,
   });
 
   final String question;
   final List<String> options;
-  final int correctIndex;
+
+  /// Known to teachers and in demo mode; hidden from students when online
+  /// (the server marks the quiz).
+  final int? correctIndex;
 }
 
 class QuizAttempt {

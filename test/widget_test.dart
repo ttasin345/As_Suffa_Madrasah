@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:assuffah_lms/config.dart';
 import 'package:assuffah_lms/data/app_state.dart';
 import 'package:assuffah_lms/main.dart';
 import 'package:assuffah_lms/models/models.dart';
@@ -50,5 +51,25 @@ void main() {
     state.gradeSubmission(sub, 8, 'মাশাআল্লাহ');
     expect(sub.isGraded, isTrue);
     expect(sub.marks, 8);
+  });
+
+  test('phone numbers are stored with the 880 country code', () {
+    expect(normalizePhone('01712-345678'), '8801712345678');
+    expect(normalizePhone('+880 1712 345678'), '8801712345678');
+    expect(normalizePhone('008801712345678'), '8801712345678');
+  });
+
+  test('demo quiz is marked on the device', () async {
+    final state = AppState();
+    state.signInAs(state.userById('s1'));
+    final quiz = state.quizzes.firstWhere((q) => q.id == 'qz1');
+    final score = await state.submitQuiz(quiz, [1, 0, 0]);
+    expect(score, 2);
+    expect(state.attemptOf('qz1', 's1')!.score, 2);
+  });
+
+  test('app is in demo mode without server settings', () {
+    expect(Config.hasBackend, isFalse);
+    expect(AppState().isDemo, isTrue);
   });
 }

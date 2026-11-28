@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'config.dart';
 import 'data/app_state.dart';
+import 'data/backend.dart';
 import 'models/models.dart';
 import 'screens/admin/admin_home.dart';
 import 'screens/login_screen.dart';
@@ -8,8 +11,16 @@ import 'screens/student/student_home.dart';
 import 'screens/teacher/teacher_home.dart';
 import 'widgets/common.dart';
 
-void main() {
-  runApp(AssuffahApp(state: AppState()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  Backend? backend;
+  if (Config.hasBackend) {
+    await Supabase.initialize(url: Config.supabaseUrl, publishableKey: Config.supabaseAnonKey);
+    backend = Backend(Supabase.instance.client);
+  }
+  final state = AppState(backend: backend);
+  runApp(AssuffahApp(state: state));
+  await state.start();
 }
 
 class AssuffahApp extends StatelessWidget {
@@ -25,13 +36,41 @@ class AssuffahApp extends StatelessWidget {
       child: MaterialApp(
         title: 'আস-সুফফাহ অনলাইন মাদ্রাসা',
         debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: _messenger,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(seedColor: brandGreen),
           useMaterial3: true,
         ),
+        builder: (context, child) => _StatusOverlay(child: child!),
         home: const _RoleRouter(),
       ),
     );
+  }
+}
+
+final _messenger = GlobalKey<ScaffoldMessengerState>();
+
+/// Shows a thin progress bar while the server is busy, and any error as a message.
+class _StatusOverlay extends StatelessWidget {
+  const _StatusOverlay({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final error = state.error;
+    if (error != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (state.error == null) return;
+        state.clearError();
+        _messenger.currentState?.showSnackBar(SnackBar(content: Text(error)));
+      });
+    }
+    return Stack(children: [
+      child,
+      if (state.loading)
+        const Positioned(top: 0, left: 0, right: 0, child: SafeArea(child: LinearProgressIndicator(minHeight: 3))),
+    ]);
   }
 }
 

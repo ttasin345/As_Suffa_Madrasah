@@ -139,7 +139,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
             ),
           const SizedBox(height: 16),
           FilledButton(
-            onPressed: () {
+            onPressed: () async {
               final content = isRecitation ? _recordedFile : _answer.text.trim();
               if (content == null || content.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -147,7 +147,8 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
                 ));
                 return;
               }
-              state.submitHomework(h.id, content);
+              final ok = await state.submitHomework(h.id, content);
+              if (!ok || !context.mounted) return;
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context)
                   .showSnackBar(const SnackBar(content: Text('জমা হয়েছে, জাযাকাল্লাহ')));
@@ -200,7 +201,7 @@ class _QuizScreenState extends State<QuizScreen> {
                           RadioListTile<int>(
                             value: o,
                             title: Text(q.questions[i].options[o]),
-                            secondary: _score == null
+                            secondary: _score == null || q.questions[i].correctIndex == null
                                 ? null
                                 : o == q.questions[i].correctIndex
                                     ? const Icon(Icons.check, color: Colors.green)
@@ -225,13 +226,10 @@ class _QuizScreenState extends State<QuizScreen> {
             FilledButton(
               onPressed: _answers.length < q.questions.length
                   ? null
-                  : () {
-                      var score = 0;
-                      for (var i = 0; i < q.questions.length; i++) {
-                        if (_answers[i] == q.questions[i].correctIndex) score++;
-                      }
-                      AppScope.of(context).recordQuizAttempt(q.id, score, q.questions.length);
-                      setState(() => _score = score);
+                  : () async {
+                      final score = await AppScope.of(context).submitQuiz(
+                          q, [for (var i = 0; i < q.questions.length; i++) _answers[i]!]);
+                      if (score != null && mounted) setState(() => _score = score);
                     },
               child: const Text('জমা দিন'),
             ),
