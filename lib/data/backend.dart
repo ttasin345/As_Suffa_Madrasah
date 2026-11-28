@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
@@ -42,6 +45,7 @@ class Backend {
           semesters: [
             for (final s in _sorted(c['semesters'] as List))
               Semester(
+                id: s['id'] as String,
                 title: s['title'] as String,
                 lessons: [
                   for (final l in _sorted(s['lessons'] as List? ?? const []))
@@ -74,9 +78,10 @@ class Backend {
       client.from('fee_payments').select(),
       client.from('admission_requests').select(),
       client.from('attendance').select(),
+      client.from('allowed_people').select().order('created_at'),
     ]);
     final [profiles, batches, members, sessions, homework, submissions, quizzes, attempts,
-        announcements, messages, payments, admissions, attendance] = results;
+        announcements, messages, payments, admissions, attendance, allowed] = results;
 
     final batchList = [
       for (final b in batches)
@@ -208,6 +213,14 @@ class Backend {
           ),
       ],
       attendance: presence,
+      allowedPeople: [
+        for (final a in allowed)
+          AllowedPerson(
+            phone: a['phone'] as String,
+            name: a['name'] as String,
+            role: UserRole.values.byName(a['role'] as String),
+          ),
+      ],
     );
   }
 
@@ -316,6 +329,77 @@ class Backend {
   Future<void> rejectAdmission(String requestId) =>
       client.from('admission_requests').update({'status': 'rejected'}).eq('id', requestId);
 
+  // ---------- office: people, batches ----------
+
+  Future<void> addAllowedPerson(String phone, String name, UserRole role) =>
+      client.from('allowed_people').upsert({'phone': phone, 'name': name, 'role': role.name});
+
+  Future<void> removeAllowedPerson(String phone) =>
+      client.from('allowed_people').delete().eq('phone', phone);
+
+  Future<void> createBatch(String name, String courseId, BatchGender gender, String? teacherId) =>
+      client.from('batches').insert({
+        'name': name,
+        'course_id': courseId,
+        'gender': gender.name,
+        'teacher_id': teacherId,
+      });
+
+  Future<void> setBatchTeacher(String batchId, String? teacherId) =>
+      client.from('batches').update({'teacher_id': teacherId}).eq('id', batchId);
+
+  // ---------- classes, quizzes, lessons ----------
+
+  Future<void> addClassSession(String batchId, String title, DateTime start, int minutes, String url) =>
+      client.from('class_sessions').insert({
+        'batch_id': batchId,
+        'title': title,
+        'starts_at': start.toUtc().toIso8601String(),
+        'duration_minutes': minutes,
+        'meeting_url': url,
+      });
+
+  Future<void> deleteClassSession(String sessionId) =>
+      client.from('class_sessions').delete().eq('id', sessionId);
+
+  Future<void> addQuiz(String batchId, String title, List<QuizQuestion> questions) async {
+    final row = await client
+        .from('quizzes')
+        .insert({
+          'batch_id': batchId,
+          'title': title,
+          'questions': [
+            for (final q in questions) {'question': q.question, 'options': q.options},
+          ],
+        })
+        .select('id')
+        .single();
+    await client.from('quiz_answers').insert({
+      'quiz_id': row['id'],
+      'correct_indexes': [for (final q in questions) q.correctIndex ?? 0],
+    });
+  }
+
+  Future<void> addLesson(String semesterId, String title, int sort) =>
+      client.from('lessons').insert({'semester_id': semesterId, 'title': title, 'sort': sort});
+
+  /// [column] is `recording_key` or `notes_key`.
+  Future<void> setLessonFile(String lessonId, String column, String key) =>
+      client.from('lessons').update({column: key}).eq('id', lessonId);
+
+  // ---------- files in Cloudflare R2 ----------
+
+  /// Uploads [bytes] to R2 under [key] through a short-lived link.
+  Future<void> uploadFile(String key, Uint8List bytes, String contentType) async {
+    final res = await client.functions.invoke('files',
+        body: {'action': 'upload', 'key': key, 'contentType': contentType});
+    final url = (res.data as Map)['url'] as String;
+    final put = await http.put(Uri.parse(url), headers: {'Content-Type': contentType}, body: bytes);
+    if (put.statusCode >= 300) {
+      throw Exception('upload failed (${put.statusCode})');
+    }
+  }
+
   /// A short-lived link to a file in Cloudflare R2, made by the `files`
   /// Edge Function.
   Future<String> fileUrl(String key) async {
@@ -339,6 +423,7 @@ class Snapshot {
     required this.payments,
     required this.admissions,
     required this.attendance,
+    required this.allowedPeople,
   });
 
   final List<AppUser> users;
@@ -353,4 +438,5 @@ class Snapshot {
   final List<FeePayment> payments;
   final List<AdmissionRequest> admissions;
   final Map<String, Set<String>> attendance;
+  final List<AllowedPerson> allowedPeople;
 }

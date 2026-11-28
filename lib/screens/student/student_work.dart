@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/recorder.dart';
 
 /// Homework and quizzes for the signed-in student.
 class StudentWorkTab extends StatelessWidget {
@@ -74,8 +77,7 @@ class HomeworkScreen extends StatefulWidget {
 
 class _HomeworkScreenState extends State<HomeworkScreen> {
   final _answer = TextEditingController();
-  bool _recording = false;
-  String? _recordedFile;
+  Uint8List? _recording;
 
   @override
   void dispose() {
@@ -114,23 +116,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
             const SizedBox(height: 8),
           ],
           if (isRecitation) ...[
-            // A real microphone recorder is added in the next step; this
-            // button stands in for it so the flow can be tried.
-            OutlinedButton.icon(
-              icon: Icon(_recording ? Icons.stop : Icons.mic),
-              label: Text(_recording ? 'রেকর্ড থামান' : 'তিলাওয়াত রেকর্ড করুন'),
-              onPressed: () => setState(() {
-                if (_recording) {
-                  _recordedFile = 'recitation_${DateTime.now().millisecondsSinceEpoch}.m4a';
-                }
-                _recording = !_recording;
-              }),
-            ),
-            if (_recordedFile != null)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text('রেকর্ড তৈরি হয়েছে ✓'),
-              ),
+            RecitationRecorder(onRecorded: (bytes) => setState(() => _recording = bytes)),
           ] else
             TextField(
               controller: _answer,
@@ -139,15 +125,19 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
             ),
           const SizedBox(height: 16),
           FilledButton(
-            onPressed: () async {
-              final content = isRecitation ? _recordedFile : _answer.text.trim();
-              if (content == null || content.isEmpty) {
+            onPressed: state.loading
+                ? null
+                : () async {
+              final answer = _answer.text.trim();
+              if (isRecitation ? _recording == null : answer.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                   content: Text(isRecitation ? 'আগে রেকর্ড করুন' : 'উত্তর লিখুন'),
                 ));
                 return;
               }
-              final ok = await state.submitHomework(h.id, content);
+              final ok = isRecitation
+                  ? await state.submitRecitation(h.id, _recording!)
+                  : await state.submitHomework(h.id, answer);
               if (!ok || !context.mounted) return;
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context)

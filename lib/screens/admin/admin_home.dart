@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../manage_screens.dart';
 
 /// Principal / office view: admissions, fee checks, and batches.
 class AdminHome extends StatefulWidget {
@@ -13,12 +14,12 @@ class AdminHome extends StatefulWidget {
 
 class _AdminHomeState extends State<AdminHome> {
   int _tab = 0;
-  static const _titles = ['ভর্তির আবেদন', 'ফি যাচাই', 'ব্যাচ ও শিক্ষক'];
+  static const _titles = ['ভর্তির আবেদন', 'ফি যাচাই', 'ব্যাচ ও ক্লাস', 'শিক্ষক ও অনুমতি'];
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    const pages = [_AdmissionsTab(), _FeesTab(), _BatchesTab()];
+    const pages = [_AdmissionsTab(), _FeesTab(), _BatchesTab(), _PeopleTab()];
     final pendingAdmissions = state.admissions.where((a) => a.status == AdmissionStatus.pending).length;
     final pendingFees = state.payments.where((p) => p.status == PaymentStatus.pending).length;
 
@@ -32,6 +33,19 @@ class _AdminHomeState extends State<AdminHome> {
         ],
       ),
       body: pages[_tab],
+      floatingActionButton: switch (_tab) {
+        2 => FloatingActionButton.extended(
+            icon: const Icon(Icons.add),
+            label: const Text('নতুন ব্যাচ'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewBatchScreen())),
+          ),
+        3 => FloatingActionButton.extended(
+            icon: const Icon(Icons.person_add_alt),
+            label: const Text('শিক্ষক যোগ'),
+            onPressed: () => _addPerson(context),
+          ),
+        _ => null,
+      },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
@@ -45,9 +59,46 @@ class _AdminHomeState extends State<AdminHome> {
             label: 'ফি',
           ),
           const NavigationDestination(icon: Icon(Icons.groups_outlined), label: 'ব্যাচ'),
+          const NavigationDestination(icon: Icon(Icons.badge_outlined), label: 'শিক্ষক'),
         ],
       ),
     );
+  }
+
+  Future<void> _addPerson(BuildContext context) async {
+    final name = TextEditingController();
+    final phone = TextEditingController();
+    var role = UserRole.teacher;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('শিক্ষক বা অফিস সদস্য যোগ'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: name, decoration: const InputDecoration(labelText: 'নাম')),
+            TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর')),
+            const SizedBox(height: 12),
+            SegmentedButton<UserRole>(
+              segments: const [
+                ButtonSegment(value: UserRole.teacher, label: Text('শিক্ষক')),
+                ButtonSegment(value: UserRole.admin, label: Text('অফিস')),
+              ],
+              selected: {role},
+              onSelectionChanged: (v) => setLocal(() => role = v.first),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('যোগ করুন')),
+          ],
+        ),
+      ),
+    );
+    if (ok == true && name.text.trim().isNotEmpty && phone.text.trim().isNotEmpty && context.mounted) {
+      await AppScope.of(context).addAllowedPerson(phone.text.trim(), name.text.trim(), role);
+    }
+    name.dispose();
+    phone.dispose();
   }
 }
 
@@ -164,17 +215,169 @@ class _BatchesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    if (state.batches.isEmpty) return const EmptyNote('এখনো কোনো ব্যাচ নেই। নিচের বোতাম দিয়ে তৈরি করুন।');
     return ListView(
+      padding: const EdgeInsets.only(bottom: 80),
       children: [
         for (final b in state.batches)
-          ExpansionTile(
-            leading: const Icon(Icons.groups_outlined),
-            title: Text(b.name),
-            subtitle: Text('শিক্ষক: ${state.userById(b.teacherId).name}'),
-            children: [
-              for (final s in state.studentsIn(b.id))
-                ListTile(dense: true, leading: const Icon(Icons.person_outline), title: Text(s.name), subtitle: Text(s.phone)),
+          Builder(builder: (context) {
+            final teacher = b.teacherId.isEmpty ? null : state.userById(b.teacherId);
+            final students = state.studentsIn(b.id);
+            final upcoming = state.sessions.where((s) => s.batchId == b.id && s.start.isAfter(DateTime.now())).length;
+            return ExpansionTile(
+              leading: const Icon(Icons.groups_outlined),
+              title: Text(b.name),
+              subtitle: Text('${state.courseById(b.courseId).title} • ${genderLabel(b.gender)}\n'
+                  'শিক্ষক: ${teacher?.name ?? 'নির্ধারিত নয়'} • ${bn(students.length)} জন • আসন্ন ক্লাস ${bn(upcoming)}টি'),
+              children: [
+                Wrap(spacing: 8, children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.person_outline),
+                    label: const Text('শিক্ষক বদলান'),
+                    onPressed: () => _pickTeacher(context, b),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.event_outlined),
+                    label: const Text('ক্লাস যোগ'),
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => NewClassScreen(batches: [b]))),
+                  ),
+                ]),
+                for (final s in students)
+                  ListTile(dense: true, leading: const Icon(Icons.person_outline), title: Text(s.name), subtitle: Text(s.phone)),
+              ],
+            );
+          }),
+      ],
+    );
+  }
+
+  Future<void> _pickTeacher(BuildContext context, Batch b) async {
+    final state = AppScope.of(context);
+    final teachers = state.usersWithRole(UserRole.teacher);
+    if (teachers.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('কোনো শিক্ষক নেই। শিক্ষক যোগ করুন; তিনি একবার প্রবেশ করলে এখানে দেখা যাবে।'),
+      ));
+      return;
+    }
+    final id = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('শিক্ষক বাছাই করুন'),
+        children: [
+          for (final t in teachers)
+            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, t.id), child: Text(t.name)),
+        ],
+      ),
+    );
+    if (id != null) await state.setBatchTeacher(b, id);
+  }
+}
+
+class NewBatchScreen extends StatefulWidget {
+  const NewBatchScreen({super.key});
+
+  @override
+  State<NewBatchScreen> createState() => _NewBatchScreenState();
+}
+
+class _NewBatchScreenState extends State<NewBatchScreen> {
+  final _name = TextEditingController();
+  String? _courseId;
+  BatchGender _gender = BatchGender.brothers;
+  String? _teacherId;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    _courseId ??= state.courses.isEmpty ? null : state.courses.first.id;
+    final teachers = state.usersWithRole(UserRole.teacher);
+    return Scaffold(
+      appBar: AppBar(title: const Text('নতুন ব্যাচ')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(controller: _name, decoration: const InputDecoration(labelText: 'ব্যাচের নাম (যেমন: আলেমা ২০২৭ — বোনদের)', border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _courseId,
+            decoration: const InputDecoration(labelText: 'কোর্স', border: OutlineInputBorder()),
+            items: [for (final c in state.courses) DropdownMenuItem(value: c.id, child: Text(c.title))],
+            onChanged: (v) => setState(() => _courseId = v),
+          ),
+          const SizedBox(height: 12),
+          SegmentedButton<BatchGender>(
+            segments: [for (final g in BatchGender.values) ButtonSegment(value: g, label: Text(genderLabel(g)))],
+            selected: {_gender},
+            onSelectionChanged: (v) => setState(() => _gender = v.first),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String?>(
+            initialValue: _teacherId,
+            decoration: const InputDecoration(labelText: 'শিক্ষক (পরে বাছাই করা যাবে)', border: OutlineInputBorder()),
+            items: [
+              const DropdownMenuItem<String?>(value: null, child: Text('এখন নয়')),
+              for (final t in teachers) DropdownMenuItem<String?>(value: t.id, child: Text(t.name)),
             ],
+            onChanged: (v) => setState(() => _teacherId = v),
+          ),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () async {
+              if (_name.text.trim().isEmpty || _courseId == null) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('নাম ও কোর্স দিন')));
+                return;
+              }
+              final ok = await state.createBatch(_name.text.trim(), _courseId!, _gender, _teacherId);
+              if (ok && context.mounted) Navigator.of(context).pop();
+            },
+            child: const Text('ব্যাচ তৈরি করুন'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Phone numbers allowed to sign in, and the people who already have accounts.
+class _PeopleTab extends StatelessWidget {
+  const _PeopleTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final staff = state.users.where((u) => u.role != UserRole.student).toList();
+    final signedInPhones = state.users.map((u) => u.phone).toSet();
+    final waiting = state.allowedPeople.where((p) => !signedInPhones.contains(p.phone)).toList();
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 80),
+      children: [
+        const SectionTitle('শিক্ষক ও অফিস'),
+        for (final u in staff)
+          ListTile(
+            leading: Icon(u.role == UserRole.admin ? Icons.admin_panel_settings_outlined : Icons.co_present_outlined),
+            title: Text(u.name),
+            subtitle: Text('${roleLabel(u.role)} • ${u.phone}'),
+          ),
+        const SectionTitle('অনুমতি আছে, এখনো প্রবেশ করেননি'),
+        if (waiting.isEmpty) const EmptyNote('কেউ অপেক্ষায় নেই'),
+        for (final p in waiting)
+          ListTile(
+            leading: const Icon(Icons.hourglass_empty),
+            title: Text(p.name),
+            subtitle: Text('${roleLabel(p.role)} • ${p.phone}'),
+            trailing: IconButton(
+              tooltip: 'অনুমতি সরান',
+              icon: const Icon(Icons.close),
+              onPressed: () => state.removeAllowedPerson(p),
+            ),
           ),
       ],
     );

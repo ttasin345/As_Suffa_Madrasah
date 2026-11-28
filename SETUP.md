@@ -67,12 +67,22 @@ flutter run --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
             --dart-define=SUPABASE_KEY=sb_publishable_xxxx
 ```
 
-## 7. Add teachers and batches (for now, in the dashboard)
+## 7. Allow the web version to upload files (only if you use the browser version)
 
-The app has no screens for these yet. Until it does, use **Table Editor** in Supabase:
+In Cloudflare, open **R2 → assuffah-files → Settings → CORS policy**, click **Add CORS policy**, and paste:
 
-- **allowed_people**: add one row per teacher (`phone`, `name`, `role` = `teacher`). They can then sign in.
-- **batches**: add one row per batch (`name`, `course_id` = `quran` or `alema`, `gender` = `brothers` or `sisters`, `teacher_id` = the teacher's id from **profiles** after they first sign in).
-- **class_sessions**: add the class times and Zoom/Meet links.
+```json
+[{ "AllowedOrigins": ["*"], "AllowedMethods": ["GET", "PUT"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3600 }]
+```
 
-Students need no manual setup. They apply in the app, the office approves them in the app, and they can then sign in with their phone.
+The phone and PC apps don't need this.
+
+## 8. First sign-in, then everything else happens in the app
+
+1. Sign in with the principal's number (the one in `seed.sql`).
+2. **Teachers tab:** add each teacher's name and number. They can sign in after that.
+3. **Batches tab:** create the batches (course, brothers or sisters, teacher). Use **Add class** to set class times and Zoom/Meet links. A class can repeat every week.
+4. Teachers then use their own **Lessons** tab to upload recordings and PDFs, and **Homework / Quiz** to set work.
+5. Students apply from the sign-in screen. The office approves them in the **Admissions** tab and picks their batch.
+
+A teacher shows up in the batch's teacher list only after they have signed in once.

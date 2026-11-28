@@ -10,7 +10,7 @@ It is built with Flutter, so the same code runs on Android, iPhone, Windows, Mac
 - Apply for admission from the app (this replaces the Google Form).
 - Home: upcoming live classes with a "Join" button, homework still due, and notices.
 - Courses: each course is split into semesters/stages and lessons, with recordings and PDF notes.
-- Homework: record a Quran recitation or write an answer, then submit it.
+- Homework: record a Quran recitation with the microphone (and listen back first) or write an answer, then submit it.
 - Quizzes: multiple choice, marked straight away.
 - Results: homework marks with teacher comments, quiz scores, and attendance.
 - Messages with their teacher.
@@ -18,13 +18,14 @@ It is built with Flutter, so the same code runs on Android, iPhone, Windows, Mac
 
 **Teachers**
 - Their batches and upcoming classes, where they can change the Zoom/Meet link and take attendance.
-- Set homework (recitation or written), listen to and mark submissions, and leave feedback.
+- Schedule classes (one-off or weekly), set homework and multiple-choice quizzes, listen to recitations, mark them and leave feedback.
+- Upload lesson recordings and PDF notes, and add lessons.
 - Post notices to their batch, and message students.
 
 **Admin (principal / office)**
 - Approve or reject admissions and place each new student in a batch (brothers' and sisters' batches are separate).
 - Confirm or reject reported fee payments.
-- See batches, their teachers and their students.
+- Add teachers and office staff, create batches, assign teachers, and schedule classes.
 
 ## Online services
 
@@ -37,9 +38,8 @@ The app saves its data in **Supabase**, and its files (recordings, PDF notes) in
 
 ## Not done yet
 
-- Real microphone recording and audio playback. The record button is a placeholder for now.
-- Screens for the office to create batches, classes and quizzes, and for teachers to upload lesson recordings and notes. Until then, these are added in the Supabase dashboard.
-- Push notifications for class reminders, and live updating of chat.
+- Push notifications for class reminders, and live updating of chat (for now, tap refresh).
+- Very large class videos: they are uploaded in one piece, so a long video can fail on a slow connection.
 - Certificates, forums, payments inside the app, and a parent view.
 
 ## Running it (for developers)

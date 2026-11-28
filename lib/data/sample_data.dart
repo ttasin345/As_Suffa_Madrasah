@@ -10,29 +10,29 @@ class SampleData {
         DateTime(now.year, now.month, now.day + dayOffset, hour, minute);
 
     s.courses.addAll([
-      const Course(
+      Course(
         id: 'quran',
         title: 'কুরআন শিক্ষা কোর্স',
         description:
             'নূরানী পদ্ধতিতে আরবি হরফ থেকে শুরু করে সহীহ তিলাওয়াত। প্রায় ৪ মাস।',
         semesters: [
-          Semester(title: 'ধাপ ১: হরফ ও হরকত', lessons: [
+          Semester(id: 'sem1', title: 'ধাপ ১: হরফ ও হরকত', lessons: [
             Lesson(id: 'q1', title: 'আরবি হরফ পরিচিতি', recordingUrl: 'rec', notesUrl: 'pdf'),
             Lesson(id: 'q2', title: 'হরকত: যবর, যের, পেশ', recordingUrl: 'rec', notesUrl: 'pdf'),
           ]),
-          Semester(title: 'ধাপ ২: নূরানী ও প্রাথমিক তাজবীদ', lessons: [
+          Semester(id: 'sem2', title: 'ধাপ ২: নূরানী ও প্রাথমিক তাজবীদ', lessons: [
             Lesson(id: 'q3', title: 'মাখরাজ', recordingUrl: 'rec'),
             Lesson(id: 'q4', title: 'মদ ও গুন্নাহ'),
           ]),
-          Semester(title: 'ধাপ ৩: আমপারা ও কুরআন অনুশীলন', lessons: [
+          Semester(id: 'sem3', title: 'ধাপ ৩: আমপারা ও কুরআন অনুশীলন', lessons: [
             Lesson(id: 'q5', title: 'সূরা ফাতিহা'),
           ]),
-          Semester(title: 'ধাপ ৪: সাবলীল তিলাওয়াত', lessons: [
+          Semester(id: 'sem4', title: 'ধাপ ৪: সাবলীল তিলাওয়াত', lessons: [
             Lesson(id: 'q6', title: 'গুরুত্বপূর্ণ সূরা মুখস্থ ও দোয়া'),
           ]),
         ],
       ),
-      const Course(
+      Course(
         id: 'alema',
         title: 'বিশেষ আলেমা কোর্স',
         description:
@@ -40,22 +40,26 @@ class SampleData {
         admissionFee: 1000,
         monthlyFee: 500,
         semesters: [
-          Semester(title: 'দ্বীনি ফাউন্ডেশন (৪ মাস)', lessons: [
+          Semester(id: 'sem5', title: 'দ্বীনি ফাউন্ডেশন (৪ মাস)', lessons: [
             Lesson(id: 'a1', title: 'কায়েদা', recordingUrl: 'rec', notesUrl: 'pdf'),
             Lesson(id: 'a2', title: 'সূরা ফাতিহা ও শেষ ১০ সূরা (অর্থসহ)', recordingUrl: 'rec'),
             Lesson(id: 'a3', title: 'মাসনূন দোয়া ও নামাজের মাসায়েল'),
           ]),
-          Semester(title: '১ম বছর: ভিত্তি স্থাপন', lessons: [
+          Semester(id: 'sem6', title: '১ম বছর: ভিত্তি স্থাপন', lessons: [
             Lesson(id: 'a4', title: 'আরবি শিক্ষা ১ম খণ্ড'),
             Lesson(id: 'a5', title: 'মিযান ও মুনশাইব'),
             Lesson(id: 'a6', title: 'সাফওয়াতুল মাসাদির'),
           ]),
-          Semester(title: '২য় বছর: প্রয়োগ ও বিধান', lessons: [
+          Semester(id: 'sem7', title: '২য় বছর: প্রয়োগ ও বিধান', lessons: [
             Lesson(id: 'a7', title: 'নাহবেমীর'),
             Lesson(id: 'a8', title: 'শরহু মিয়াতি আমিল'),
           ]),
         ],
       ),
+    ]);
+
+    s.allowedPeople.addAll(const [
+      AllowedPerson(phone: '01800000003', name: 'নতুন শিক্ষক (নমুনা)', role: UserRole.teacher),
     ]);
 
     s.batches.addAll(const [

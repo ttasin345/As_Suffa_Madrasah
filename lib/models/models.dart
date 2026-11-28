@@ -46,14 +46,15 @@ class Course {
 }
 
 class Semester {
-  const Semester({required this.title, required this.lessons});
+  const Semester({this.id = '', required this.title, required this.lessons});
 
+  final String id;
   final String title;
   final List<Lesson> lessons;
 }
 
 class Lesson {
-  const Lesson({
+  Lesson({
     required this.id,
     required this.title,
     this.recordingUrl,
@@ -62,8 +63,11 @@ class Lesson {
 
   final String id;
   final String title;
-  final String? recordingUrl;
-  final String? notesUrl;
+
+  /// File names in Cloudflare R2 (not full links; the app asks for a
+  /// short-lived link when someone opens the file).
+  String? recordingUrl;
+  String? notesUrl;
 }
 
 class Batch {
@@ -267,4 +271,14 @@ class AdmissionRequest {
   final BatchGender gender;
   final DateTime requestedAt;
   AdmissionStatus status;
+}
+
+/// A phone number the office has allowed to sign in (teachers, the office,
+/// and approved students who have not signed in yet).
+class AllowedPerson {
+  const AllowedPerson({required this.phone, required this.name, required this.role});
+
+  final String phone;
+  final String name;
+  final UserRole role;
 }

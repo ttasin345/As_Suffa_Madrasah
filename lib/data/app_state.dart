@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../config.dart';
+
 import '../models/models.dart';
 import 'backend.dart';
 import 'sample_data.dart';
@@ -29,6 +31,9 @@ class AppState extends ChangeNotifier {
   final List<Message> messages = [];
   final List<FeePayment> payments = [];
   final List<AdmissionRequest> admissions = [];
+
+  /// Phone numbers allowed to sign in (office only).
+  final List<AllowedPerson> allowedPeople = [];
 
   /// Attendance: session id -> ids of students marked present.
   final Map<String, Set<String>> attendance = {};
@@ -97,6 +102,9 @@ class AppState extends ChangeNotifier {
     attendance
       ..clear()
       ..addAll(snap.attendance);
+    allowedPeople
+      ..clear()
+      ..addAll(snap.allowedPeople);
     final me = users.where((u) => u.id == b.userId);
     currentUser = me.isEmpty ? null : me.first;
   }
@@ -162,7 +170,7 @@ class AppState extends ChangeNotifier {
     currentUser = null;
     if (backend != null) {
       for (final list in <List>[users, batches, sessions, homework, submissions, quizzes,
-          quizAttempts, announcements, messages, payments, admissions]) {
+          quizAttempts, announcements, messages, payments, admissions, allowedPeople]) {
         list.clear();
       }
       attendance.clear();
@@ -446,4 +454,131 @@ class AppState extends ChangeNotifier {
     if (isDemo) r.status = AdmissionStatus.rejected;
     return _save((b) => b.rejectAdmission(r.id));
   }
+
+  // ---------- office: people and batches ----------
+
+  Future<bool> addAllowedPerson(String phone, String name, UserRole role) {
+    if (isDemo) {
+      allowedPeople.removeWhere((p) => p.phone == phone);
+      allowedPeople.add(AllowedPerson(phone: phone, name: name, role: role));
+    }
+    return _save((b) => b.addAllowedPerson(normalizePhone(phone), name, role));
+  }
+
+  Future<bool> removeAllowedPerson(AllowedPerson p) {
+    if (isDemo) allowedPeople.remove(p);
+    return _save((b) => b.removeAllowedPerson(p.phone));
+  }
+
+  Future<bool> createBatch(String name, String courseId, BatchGender gender, String? teacherId) {
+    if (isDemo) {
+      final id = 'b${batches.length + 1}';
+      batches.add(Batch(id: id, name: name, courseId: courseId, gender: gender, teacherId: teacherId ?? ''));
+      _demoLinkTeacher(teacherId, id);
+    }
+    return _save((b) => b.createBatch(name, courseId, gender, teacherId));
+  }
+
+  Future<bool> setBatchTeacher(Batch batch, String? teacherId) {
+    if (isDemo) {
+      final i = batches.indexOf(batch);
+      batches[i] = Batch(id: batch.id, name: batch.name, courseId: batch.courseId, gender: batch.gender, teacherId: teacherId ?? '');
+      _demoLinkTeacher(teacherId, batch.id);
+    }
+    return _save((b) => b.setBatchTeacher(batch.id, teacherId));
+  }
+
+  /// Demo mode keeps a teacher's batch list on the user; online it is worked out from batches.
+  void _demoLinkTeacher(String? teacherId, String batchId) {
+    for (var i = 0; i < users.length; i++) {
+      final u = users[i];
+      if (u.role != UserRole.teacher) continue;
+      final ids = u.batchIds.where((id) => id != batchId).toList();
+      if (u.id == teacherId) ids.add(batchId);
+      users[i] = AppUser(id: u.id, name: u.name, phone: u.phone, role: u.role, batchIds: ids);
+      if (currentUser?.id == u.id) currentUser = users[i];
+    }
+  }
+
+  // ---------- classes, quizzes, lessons ----------
+
+  Future<bool> addClassSession({
+    required String batchId,
+    required String title,
+    required DateTime start,
+    required int minutes,
+    required String meetingUrl,
+  }) {
+    if (isDemo) {
+      sessions.add(ClassSession(
+        id: 'c${sessions.length + 1}',
+        batchId: batchId,
+        title: title,
+        start: start,
+        duration: Duration(minutes: minutes),
+        meetingUrl: meetingUrl,
+      ));
+    }
+    return _save((b) => b.addClassSession(batchId, title, start, minutes, meetingUrl));
+  }
+
+  Future<bool> deleteClassSession(ClassSession s) {
+    if (isDemo) sessions.remove(s);
+    return _save((b) => b.deleteClassSession(s.id));
+  }
+
+  Future<bool> addQuiz(String batchId, String title, List<QuizQuestion> questions) {
+    if (isDemo) {
+      quizzes.add(Quiz(id: 'qz${quizzes.length + 1}', batchId: batchId, title: title, questions: questions));
+    }
+    return _save((b) => b.addQuiz(batchId, title, questions));
+  }
+
+  Future<bool> addLesson(Semester semester, String title) {
+    if (isDemo) {
+      semester.lessons.add(Lesson(id: 'l${DateTime.now().microsecondsSinceEpoch}', title: title));
+    }
+    return _save((b) => b.addLesson(semester.id, title, semester.lessons.length + 1));
+  }
+
+  /// Uploads a recording or PDF for a lesson to Cloudflare R2.
+  Future<bool> uploadLessonFile(Lesson lesson, {required bool isRecording, required String fileName, required Uint8List bytes}) {
+    final safe = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final key = 'lessons/${lesson.id}/${DateTime.now().millisecondsSinceEpoch}-$safe';
+    if (isDemo) {
+      isRecording ? lesson.recordingUrl = key : lesson.notesUrl = key;
+    }
+    return _save((b) async {
+      await b.uploadFile(key, bytes, contentTypeFor(fileName));
+      await b.setLessonFile(lesson.id, isRecording ? 'recording_key' : 'notes_key', key);
+    });
+  }
+
+  /// Uploads a student's recitation and hands it in for [homeworkId].
+  Future<bool> submitRecitation(String homeworkId, Uint8List bytes) {
+    final me = currentUser!;
+    final key = 'submissions/${me.id}/$homeworkId-${DateTime.now().millisecondsSinceEpoch}.m4a';
+    if (isDemo) return submitHomework(homeworkId, key);
+    return _guard(() async {
+      await backend!.uploadFile(key, bytes, 'audio/mp4');
+      await backend!.submitHomework(homeworkId, key);
+      await _reload();
+    });
+  }
+}
+
+String contentTypeFor(String fileName) {
+  final ext = fileName.split('.').last.toLowerCase();
+  return switch (ext) {
+    'pdf' => 'application/pdf',
+    'mp4' => 'video/mp4',
+    'webm' => 'video/webm',
+    'mov' => 'video/quicktime',
+    'm4a' || 'aac' => 'audio/mp4',
+    'mp3' => 'audio/mpeg',
+    'wav' => 'audio/wav',
+    'jpg' || 'jpeg' => 'image/jpeg',
+    'png' => 'image/png',
+    _ => 'application/octet-stream',
+  };
 }

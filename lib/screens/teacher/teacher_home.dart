@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/recorder.dart';
+import '../manage_screens.dart';
 import '../messages_screen.dart';
 
 class TeacherHome extends StatefulWidget {
@@ -13,12 +15,19 @@ class TeacherHome extends StatefulWidget {
 
 class _TeacherHomeState extends State<TeacherHome> {
   int _tab = 0;
-  static const _titles = ['আমার ক্লাস', 'বাড়ির কাজ ও মূল্যায়ন', 'নোটিশ', 'বার্তা'];
+  static const _titles = ['আমার ক্লাস', 'বাড়ির কাজ ও মূল্যায়ন', 'পাঠ ও রেকর্ডিং', 'নোটিশ', 'বার্তা'];
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    const pages = [_ClassesTab(), _HomeworkTab(), _AnnouncementsTab(), MessagesScreen()];
+    final myBatches = state.batchesFor(state.currentUser!);
+    final pages = [
+      const _ClassesTab(),
+      const _HomeworkTab(),
+      LessonsManager(courseIds: myBatches.map((b) => b.courseId).toSet().toList()),
+      const _AnnouncementsTab(),
+      const MessagesScreen(),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_tab]),
@@ -29,23 +38,56 @@ class _TeacherHomeState extends State<TeacherHome> {
         ],
       ),
       body: pages[_tab],
-      floatingActionButton: _tab == 1
-          ? FloatingActionButton.extended(
-              icon: const Icon(Icons.add),
-              label: const Text('নতুন কাজ'),
-              onPressed: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const NewHomeworkScreen())),
-            )
-          : null,
+      floatingActionButton: switch (_tab) {
+        0 => FloatingActionButton.extended(
+            icon: const Icon(Icons.add),
+            label: const Text('নতুন ক্লাস'),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => NewClassScreen(batches: myBatches))),
+          ),
+        1 => FloatingActionButton.extended(
+            icon: const Icon(Icons.add),
+            label: const Text('নতুন কাজ / কুইজ'),
+            onPressed: () => _newWork(context, myBatches),
+          ),
+        _ => null,
+      },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.videocam_outlined), label: 'ক্লাস'),
           NavigationDestination(icon: Icon(Icons.assignment_outlined), label: 'কাজ'),
+          NavigationDestination(icon: Icon(Icons.video_library_outlined), label: 'পাঠ'),
           NavigationDestination(icon: Icon(Icons.campaign_outlined), label: 'নোটিশ'),
           NavigationDestination(icon: Icon(Icons.chat_outlined), label: 'বার্তা'),
         ],
+      ),
+    );
+  }
+
+  void _newWork(BuildContext context, List<Batch> batches) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.assignment_outlined),
+            title: const Text('বাড়ির কাজ (তিলাওয়াত বা লিখিত)'),
+            onTap: () {
+              Navigator.pop(ctx);
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewHomeworkScreen()));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.quiz_outlined),
+            title: const Text('কুইজ'),
+            onTap: () {
+              Navigator.pop(ctx);
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => NewQuizScreen(batches: batches)));
+            },
+          ),
+        ]),
       ),
     );
   }
@@ -76,6 +118,7 @@ class _ClassesTab extends StatelessWidget {
               onSelected: (v) {
                 if (v == 'join') openLink(context, s.meetingUrl);
                 if (v == 'link') _editLink(context, s);
+                if (v == 'delete') AppScope.of(context).deleteClassSession(s);
                 if (v == 'attendance') {
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => AttendanceScreen(session: s)));
                 }
@@ -84,6 +127,7 @@ class _ClassesTab extends StatelessWidget {
                 PopupMenuItem(value: 'join', child: Text('ক্লাসে যুক্ত হোন')),
                 PopupMenuItem(value: 'link', child: Text('Zoom/Meet লিংক বদলান')),
                 PopupMenuItem(value: 'attendance', child: Text('হাজিরা নিন')),
+                PopupMenuItem(value: 'delete', child: Text('ক্লাস বাতিল করুন')),
               ],
             ),
           ),
@@ -147,10 +191,30 @@ class _HomeworkTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final hw = state.homeworkFor(state.currentUser!);
-    if (hw.isEmpty) return const EmptyNote('এখনো কোনো কাজ দেননি');
+    final quizzes = state.quizzesFor(state.currentUser!);
+    if (hw.isEmpty && quizzes.isEmpty) return const EmptyNote('এখনো কোনো কাজ বা কুইজ দেননি');
     return ListView(
       padding: const EdgeInsets.only(bottom: 80),
       children: [
+        if (quizzes.isNotEmpty) const SectionTitle('কুইজ'),
+        for (final q in quizzes)
+          Builder(builder: (context) {
+            final attempts = state.quizAttempts.where((a) => a.quizId == q.id).toList();
+            return ExpansionTile(
+              leading: const Icon(Icons.quiz_outlined),
+              title: Text(q.title),
+              subtitle: Text('${state.batchById(q.batchId).name} • দিয়েছে ${bn(attempts.length)}/${bn(state.studentsIn(q.batchId).length)} জন'),
+              children: [
+                for (final a in attempts)
+                  ListTile(
+                    dense: true,
+                    title: Text(state.userById(a.studentId).name),
+                    trailing: Text('${bn(a.score)}/${bn(a.total)}'),
+                  ),
+              ],
+            );
+          }),
+        if (hw.isNotEmpty) const SectionTitle('বাড়ির কাজ'),
         for (final h in hw)
           Builder(builder: (context) {
             final subs = state.submissions.where((s) => s.homeworkId == h.id).toList();
@@ -218,13 +282,7 @@ class SubmissionsScreen extends StatelessWidget {
         title: const Text('মূল্যায়ন'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           if (homework.kind == HomeworkKind.recitation)
-            OutlinedButton.icon(
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('তিলাওয়াত শুনুন'),
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                content: Text('অডিও চালানো অনলাইন সার্ভার যুক্ত হলে কাজ করবে'),
-              )),
-            ),
+            RemoteAudioButton(resolveUrl: () => AppScope.of(context).fileUrl(sub.content)),
           TextField(controller: marks, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'নম্বর (${bn(homework.maxMarks)} এর মধ্যে)')),
           TextField(controller: feedback, decoration: const InputDecoration(labelText: 'মন্তব্য')),
         ]),
