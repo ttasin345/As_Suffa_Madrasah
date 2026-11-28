@@ -1,14 +1,21 @@
-/// Connection settings, passed in at build time:
+/// Connection settings. The app connects to the madrasah's Supabase project by
+/// default. To try another project, or demo mode with sample data, override them:
 ///
 ///   flutter run --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
 ///               --dart-define=SUPABASE_KEY=sb_publishable_xxxx
+///   flutter run --dart-define=SUPABASE_URL= --dart-define=SUPABASE_KEY=   # demo mode
 ///
-/// When they are missing the app runs in demo mode with sample data.
 /// The publishable (anon) key is safe to put in the app: the database access rules decide
 /// what each signed-in person can see.
 class Config {
-  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const supabaseAnonKey = String.fromEnvironment('SUPABASE_KEY');
+  static const supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://ftywzpjdhhmupkgcyrap.supabase.co',
+  );
+  static const supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_KEY',
+    defaultValue: 'sb_publishable_1iagh61BS734o6neL0JHkg_6rloRPqe',
+  );
 
   static bool get hasBackend => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 }
