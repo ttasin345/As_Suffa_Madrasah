@@ -1,0 +1,179 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/models.dart';
+import '../widgets/common.dart';
+
+/// Phone-number sign in.
+///
+/// Real sign in (an SMS code) comes with the backend. Until then, the
+/// "demo" list lets anyone try the app as a student, teacher or admin.
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _phone = TextEditingController();
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    super.dispose();
+  }
+
+  void _signInWithPhone() {
+    final state = AppScope.of(context);
+    final phone = _phone.text.trim();
+    final match = state.users.where((u) => u.phone == phone);
+    if (match.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('এই নম্বরে কোনো অ্যাকাউন্ট পাওয়া যায়নি। নতুন হলে ভর্তির আবেদন করুন।'),
+      ));
+      return;
+    }
+    state.signInAs(match.first);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              shrinkWrap: true,
+              children: [
+                Icon(Icons.menu_book_rounded, size: 64, color: theme.colorScheme.primary),
+                const SizedBox(height: 12),
+                Text('আস-সুফফাহ অনলাইন মাদ্রাসা',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text('ইলমে দ্বীন শিক্ষার অনলাইন শিক্ষাঙ্গন',
+                    textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: 32),
+                TextField(
+                  controller: _phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'মোবাইল নম্বর',
+                    hintText: '01XXXXXXXXX',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.phone),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(onPressed: _signInWithPhone, child: const Text('প্রবেশ করুন')),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const AdmissionScreen())),
+                  child: const Text('নতুন? ভর্তির আবেদন করুন'),
+                ),
+                const SizedBox(height: 32),
+                const Divider(),
+                Text('ডেমো: যেকোনো একজন হিসেবে দেখুন',
+                    textAlign: TextAlign.center, style: theme.textTheme.labelLarge),
+                const SizedBox(height: 8),
+                for (final u in state.users.where((u) =>
+                    const ['s1', 's2', 't1', 't2', 'ad1'].contains(u.id)))
+                  ListTile(
+                    leading: Icon(switch (u.role) {
+                      UserRole.student => Icons.school_outlined,
+                      UserRole.teacher => Icons.co_present_outlined,
+                      UserRole.admin => Icons.admin_panel_settings_outlined,
+                    }),
+                    title: Text(u.name),
+                    subtitle: Text(roleLabel(u.role)),
+                    onTap: () => state.signInAs(u),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Admission request form. Replaces the Google Form on the website.
+class AdmissionScreen extends StatefulWidget {
+  const AdmissionScreen({super.key});
+
+  @override
+  State<AdmissionScreen> createState() => _AdmissionScreenState();
+}
+
+class _AdmissionScreenState extends State<AdmissionScreen> {
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  String _courseId = 'quran';
+  BatchGender _gender = BatchGender.brothers;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('ভর্তির আবেদন')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(controller: _name, decoration: const InputDecoration(labelText: 'নাম', border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর', border: OutlineInputBorder())),
+          const SizedBox(height: 16),
+          Text('কোর্স', style: Theme.of(context).textTheme.labelLarge),
+          RadioGroup<String>(
+            groupValue: _courseId,
+            onChanged: (v) => setState(() => _courseId = v!),
+            child: Column(children: [
+              for (final c in state.courses) RadioListTile<String>(value: c.id, title: Text(c.title)),
+            ]),
+          ),
+          Text('শাখা', style: Theme.of(context).textTheme.labelLarge),
+          SegmentedButton<BatchGender>(
+            segments: [
+              for (final g in BatchGender.values) ButtonSegment(value: g, label: Text(genderLabel(g))),
+            ],
+            selected: {_gender},
+            onSelectionChanged: (s) => setState(() => _gender = s.first),
+          ),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () {
+              if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('নাম ও মোবাইল নম্বর দিন')));
+                return;
+              }
+              state.requestAdmission(
+                name: _name.text.trim(),
+                phone: _phone.text.trim(),
+                courseId: _courseId,
+                gender: _gender,
+              );
+              Navigator.of(context).pop();
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('আবেদন পাঠানো হয়েছে। অনুমোদনের পর এই নম্বর দিয়ে প্রবেশ করতে পারবেন।'),
+              ));
+            },
+            child: const Text('আবেদন পাঠান'),
+          ),
+        ],
+      ),
+    );
+  }
+}

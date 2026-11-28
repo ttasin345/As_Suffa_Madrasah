@@ -1,0 +1,267 @@
+/// Core data types for the madrasah LMS.
+///
+/// These mirror Moodle's main ideas (course, section, activity, grade),
+/// renamed for the madrasah: a course has semesters, a semester has lessons,
+/// and students are grouped into batches (separate for brothers and sisters).
+library;
+
+enum UserRole { student, teacher, admin }
+
+enum BatchGender { brothers, sisters }
+
+class AppUser {
+  const AppUser({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.role,
+    this.batchIds = const [],
+  });
+
+  final String id;
+  final String name;
+  final String phone;
+  final UserRole role;
+
+  /// Batches the student studies in, or the teacher teaches.
+  final List<String> batchIds;
+}
+
+class Course {
+  const Course({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.semesters,
+    this.admissionFee,
+    this.monthlyFee,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final List<Semester> semesters;
+  final int? admissionFee;
+  final int? monthlyFee;
+}
+
+class Semester {
+  const Semester({required this.title, required this.lessons});
+
+  final String title;
+  final List<Lesson> lessons;
+}
+
+class Lesson {
+  const Lesson({
+    required this.id,
+    required this.title,
+    this.recordingUrl,
+    this.notesUrl,
+  });
+
+  final String id;
+  final String title;
+  final String? recordingUrl;
+  final String? notesUrl;
+}
+
+class Batch {
+  const Batch({
+    required this.id,
+    required this.name,
+    required this.courseId,
+    required this.gender,
+    required this.teacherId,
+  });
+
+  final String id;
+  final String name;
+  final String courseId;
+  final BatchGender gender;
+  final String teacherId;
+}
+
+class ClassSession {
+  ClassSession({
+    required this.id,
+    required this.batchId,
+    required this.title,
+    required this.start,
+    required this.duration,
+    required this.meetingUrl,
+  });
+
+  final String id;
+  final String batchId;
+  final String title;
+  final DateTime start;
+  final Duration duration;
+  String meetingUrl;
+}
+
+enum HomeworkKind { recitation, written }
+
+class Homework {
+  Homework({
+    required this.id,
+    required this.batchId,
+    required this.title,
+    required this.instructions,
+    required this.kind,
+    required this.due,
+    this.maxMarks = 10,
+  });
+
+  final String id;
+  final String batchId;
+  final String title;
+  final String instructions;
+  final HomeworkKind kind;
+  final DateTime due;
+  final int maxMarks;
+}
+
+class Submission {
+  Submission({
+    required this.homeworkId,
+    required this.studentId,
+    required this.submittedAt,
+    required this.content,
+    this.marks,
+    this.feedback,
+  });
+
+  final String homeworkId;
+  final String studentId;
+  final DateTime submittedAt;
+
+  /// Text answer, or a file name for a recitation recording.
+  final String content;
+  int? marks;
+  String? feedback;
+
+  bool get isGraded => marks != null;
+}
+
+class Quiz {
+  const Quiz({
+    required this.id,
+    required this.batchId,
+    required this.title,
+    required this.questions,
+  });
+
+  final String id;
+  final String batchId;
+  final String title;
+  final List<QuizQuestion> questions;
+}
+
+class QuizQuestion {
+  const QuizQuestion({
+    required this.question,
+    required this.options,
+    required this.correctIndex,
+  });
+
+  final String question;
+  final List<String> options;
+  final int correctIndex;
+}
+
+class QuizAttempt {
+  const QuizAttempt({
+    required this.quizId,
+    required this.studentId,
+    required this.score,
+    required this.total,
+  });
+
+  final String quizId;
+  final String studentId;
+  final int score;
+  final int total;
+}
+
+class Announcement {
+  const Announcement({
+    required this.id,
+    required this.batchId,
+    required this.title,
+    required this.body,
+    required this.postedAt,
+    required this.authorName,
+  });
+
+  final String id;
+
+  /// Null means it goes to everyone.
+  final String? batchId;
+  final String title;
+  final String body;
+  final DateTime postedAt;
+  final String authorName;
+}
+
+class Message {
+  const Message({
+    required this.fromId,
+    required this.toId,
+    required this.text,
+    required this.sentAt,
+  });
+
+  final String fromId;
+  final String toId;
+  final String text;
+  final DateTime sentAt;
+}
+
+enum PaymentMethod { bkash, nagad, rocket }
+
+enum PaymentStatus { pending, confirmed, rejected }
+
+class FeePayment {
+  FeePayment({
+    required this.id,
+    required this.studentId,
+    required this.month,
+    required this.amount,
+    required this.method,
+    required this.transactionId,
+    this.status = PaymentStatus.pending,
+  });
+
+  final String id;
+  final String studentId;
+
+  /// For example "নভেম্বর ২০২৬" or "ভর্তি ফি".
+  final String month;
+  final int amount;
+  final PaymentMethod method;
+  final String transactionId;
+  PaymentStatus status;
+}
+
+enum AdmissionStatus { pending, approved, rejected }
+
+class AdmissionRequest {
+  AdmissionRequest({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.courseId,
+    required this.gender,
+    required this.requestedAt,
+    this.status = AdmissionStatus.pending,
+  });
+
+  final String id;
+  final String name;
+  final String phone;
+  final String courseId;
+  final BatchGender gender;
+  final DateTime requestedAt;
+  AdmissionStatus status;
+}
