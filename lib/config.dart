@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/services.dart' show appFlavor;
 
 /// Connection settings. The app connects to the madrasah's Supabase project by
@@ -24,6 +25,42 @@ class Config {
   );
 
   static bool get hasBackend => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
+
+  // ---------- phone notifications (Firebase Cloud Messaging) ----------
+  //
+  // Copy these from Firebase console > Project settings > General > Your apps
+  // (see SETUP.md, "Phone notifications"). They are public app identifiers,
+  // like the Supabase publishable key, so they are safe to keep here.
+  // Leave them empty and the app simply runs without phone notifications.
+
+  /// "Web API key" (starts with AIza).
+  static const firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY', defaultValue: '');
+
+  /// "Project ID", e.g. as-suffah-12345.
+  static const firebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID', defaultValue: '');
+
+  /// "Project number" (Sender ID), digits only.
+  static const firebaseSenderId = String.fromEnvironment('FIREBASE_SENDER_ID', defaultValue: '');
+
+  /// "App ID" of the Android app com.assuffah.assuffah_lms, like 1:1234:android:abcd.
+  static const firebaseAppId = String.fromEnvironment('FIREBASE_APP_ID', defaultValue: '');
+
+  /// "App ID" of the student-only app com.assuffah.assuffah_lms.student.
+  static const firebaseStudentAppId = String.fromEnvironment('FIREBASE_STUDENT_APP_ID', defaultValue: '');
+
+  /// Null until Firebase is set up for the app being built.
+  static FirebaseOptions? get firebaseOptions {
+    final appId = studentApp ? firebaseStudentAppId : firebaseAppId;
+    if (firebaseApiKey.isEmpty || firebaseProjectId.isEmpty || firebaseSenderId.isEmpty || appId.isEmpty) {
+      return null;
+    }
+    return FirebaseOptions(
+      apiKey: firebaseApiKey,
+      appId: appId,
+      messagingSenderId: firebaseSenderId,
+      projectId: firebaseProjectId,
+    );
+  }
 }
 
 /// Turns a Bangladeshi number as people type it (01712345678, +880 1712-345678)

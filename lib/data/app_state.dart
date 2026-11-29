@@ -561,6 +561,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _seen = stored;
     }
     _startLive();
+    final b = backend;
+    if (b != null) unawaited(b.registerPush());
   }
 
   /// Everything for the signed-in person, newest first.

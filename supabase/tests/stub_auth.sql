@@ -8,3 +8,9 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
 end $$;
 grant usage on schema auth to anon, authenticated;
+-- Stand-in for pg_net (used by 0005_push.sql): remembers each ping.
+create schema if not exists net;
+create table if not exists public.test_pings (url text, at timestamptz default now());
+create or replace function net.http_post(url text, body jsonb default '{}', params jsonb default '{}',
+  headers jsonb default '{}', timeout_milliseconds int default 5000) returns bigint
+language sql as $$ insert into public.test_pings (url) values (url) returning 1::bigint $$;

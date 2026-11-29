@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
 import 'achievements.dart';
+import 'push.dart';
 
 /// Everything the app reads from and writes to Supabase.
 ///
@@ -13,9 +14,12 @@ import 'achievements.dart';
 /// (supabase/migrations/0001_init.sql), so this class simply asks for
 /// "everything" and gets back only that person's share.
 class Backend {
-  Backend(this.client);
+  Backend(this.client, {this.push});
 
   final SupabaseClient client;
+
+  /// Phone notifications, when Firebase is set up on this device.
+  final PushNotifications? push;
 
   String? get userId => client.auth.currentUser?.id;
 
@@ -27,7 +31,13 @@ class Backend {
   Future<void> verifyCode(String phone, String code) =>
       client.auth.verifyOTP(phone: '+$phone', token: code, type: OtpType.sms);
 
-  Future<void> signOut() => client.auth.signOut();
+  Future<void> signOut() async {
+    await push?.unregister(client);
+    await client.auth.signOut();
+  }
+
+  /// Lets the server send phone notifications to the signed-in person.
+  Future<void> registerPush() async => push?.register(client);
 
   // ---------- reading ----------
 

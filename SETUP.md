@@ -14,6 +14,7 @@ Still for you to do:
 1. Turn on Phone sign-in and add test numbers (free) → step 3
 2. Turn on R2 in Cloudflare (card needed, stays free), then create the bucket and an API token → step 4
 3. Add the 4 R2 secrets to the `files` function → step 5, part 3. Until then, uploads and downloads answer "file storage is not set up yet" and everything else works.
+4. Phone notifications (free, Firebase) → step 9. Until then, the app works as before and shows news only while it is open.
 
 Everything else (tables, rules, courses, the first office account, and all the app screens) is already done.
 
@@ -103,3 +104,40 @@ The phone and PC apps don't need this.
 5. Students apply from the sign-in screen. The office approves them in the **Admissions** tab and picks their batch.
 
 A teacher shows up in the batch's teacher list only after they have signed in once.
+
+## 9. Phone notifications (free, Firebase Cloud Messaging)
+
+With this, phones get a notification even when the app is closed: new notices, messages, homework, quizzes, new classes, marks, fee updates, hifz records, a reminder 15 minutes before each class, and (for the office) new admissions and fee payments.
+
+**A. Create the Firebase project (5 minutes, no card needed)**
+
+1. Open [console.firebase.google.com](https://console.firebase.google.com) and sign in with a Google account.
+2. Click **Create a project**, name it `as-suffah`, turn **Google Analytics off**, and click **Create project**.
+
+**B. Add the two Android apps**
+
+1. On the project page, click the **Android** icon (or **Add app → Android**).
+2. **Android package name:** `com.assuffah.assuffah_lms`. Nickname: `As-Suffah`. Click **Register app**.
+3. Click **Download google-services.json**, then **Next**, **Next**, **Continue to console**. You don't need to follow the other steps on those pages.
+4. Do it again for the student app: **Add app → Android**, package name `com.assuffah.assuffah_lms.student`, nickname `As-Suffah Student`, and download its `google-services.json` too.
+5. Send the downloaded `google-services.json` to Claude (the last one has both apps in it). It only holds public app identifiers, like the Supabase publishable key, so it's safe to share. Claude puts the values into `lib/config.dart`.
+
+   Doing it yourself instead: open **Project settings → General**, and copy into `lib/config.dart` the **Project ID**, **Project number** (as the sender ID), **Web API key**, and each app's **App ID**.
+
+**C. Let Supabase send through Firebase (secret, don't share it)**
+
+1. In Firebase, open the gear icon → **Project settings → Service accounts** and click **Generate new private key**. A `.json` file downloads. This file is a **secret**: don't send it to anyone, including Claude.
+2. In Supabase, open **Edge Functions → Secrets**, add a secret named `FIREBASE_SERVICE_ACCOUNT`, and paste the **whole content** of that file as the value (open it with Notepad, select all, copy).
+
+**D. Turn it on in Supabase**
+
+1. Open **SQL Editor**, paste [`supabase/migrations/0005_push.sql`](supabase/migrations/0005_push.sql), and click **Run**. (Claude can do this for you once you say yes.)
+2. Open **Edge Functions → Deploy a new function → Via editor**, name it `push`, paste [`supabase/functions/push/index.ts`](supabase/functions/push/index.ts), and click **Deploy**.
+3. In the `push` function's **Details** (or settings), switch **Verify JWT** / **Enforce JWT verification** **off** and save. The function only sends notifications the database has already queued, so it needs no sign-in.
+
+**E. Try it**
+
+Install the new app build, sign in, and tap **Allow** when it asks about notifications. Close the app, then send that account a message from another account. The notification should arrive within a few seconds.
+
+If nothing arrives: in Supabase, open **Edge Functions → push → Logs**. "Firebase is not set up yet" means the secret from part C is missing.
+

@@ -5,6 +5,7 @@ import 'config.dart';
 import 'data/activity.dart';
 import 'data/app_state.dart';
 import 'data/backend.dart';
+import 'data/push.dart';
 import 'models/models.dart';
 import 'screens/admin/admin_home.dart';
 import 'screens/login_screen.dart';
@@ -17,7 +18,7 @@ Future<void> main() async {
   Backend? backend;
   if (Config.hasBackend) {
     await Supabase.initialize(url: Config.supabaseUrl, publishableKey: Config.supabaseAnonKey);
-    backend = Backend(Supabase.instance.client);
+    backend = Backend(Supabase.instance.client, push: await PushNotifications.start());
   }
   final state = AppState(backend: backend, seenStore: backend == null ? null : await PrefsSeenStore.open());
   runApp(AssuffahApp(state: state));
