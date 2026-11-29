@@ -3,6 +3,15 @@
 A learning app for As-Suffah Online Madrasa students, teachers and the office, written in Bangla. Its features follow Moodle's model.
 It is built with Flutter, so the same code runs on Android, iPhone, Windows, Mac and the web.
 
+## Two apps
+
+The same code builds two Android apps, which can sit side by side on one phone:
+
+- **আস-সুফফাহ** (`--flavor full`): the main app for students, teachers and the office.
+- **আস-সুফফাহ শিক্ষার্থী** (`--flavor student`): the students' app. Only students can sign in; a teacher or office number is turned away with a note to use the main app. It has everything in the Students list below, plus a profile page (batches, teachers, hifz, badges, leaderboard, fees, sign out).
+
+Each GitHub build makes both: `as-suffah-app` and `as-suffah-student-app` under the run's Artifacts.
+
 ## What works now (with sample data)
 
 **Everyone**
@@ -57,7 +66,8 @@ The app saves its data in **Supabase**, and its files (recordings, PDF notes) in
 
 ```bash
 flutter pub get
-flutter run            # demo mode, on a connected phone or emulator
+flutter run --flavor full      # on a connected Android phone or emulator
+flutter run --flavor student   # the students' app
 flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_KEY=...   # online
 flutter run -d chrome  # in a browser
 flutter test

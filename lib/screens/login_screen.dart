@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../config.dart';
+import '../data/app_state.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
 
@@ -42,6 +43,8 @@ class _LoginScreenState extends State<LoginScreen> {
       final match = state.users.where((u) => normalizePhone(u.phone) == phone);
       if (match.isEmpty) {
         _say('এই নম্বরে কোনো অ্যাকাউন্ট পাওয়া যায়নি। নতুন হলে ভর্তির আবেদন করুন।');
+      } else if (state.studentApp && match.first.role != UserRole.student) {
+        _say(AppState.staffInStudentApp);
       } else {
         state.signInAs(match.first);
       }
@@ -83,7 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 4),
-                Text('ইলমে দ্বীন শিক্ষার অনলাইন শিক্ষাঙ্গন',
+                Text(state.studentApp ? 'শিক্ষার্থীদের অ্যাপ' : 'ইলমে দ্বীন শিক্ষার অনলাইন শিক্ষাঙ্গন',
                     textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 32),
                 TextField(
@@ -138,7 +141,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       textAlign: TextAlign.center, style: theme.textTheme.labelLarge),
                   const SizedBox(height: 8),
                   for (final u in state.users.where((u) =>
-                      const ['s1', 's2', 't1', 't2', 'ad1'].contains(u.id)))
+                      const ['s1', 's2', 't1', 't2', 'ad1'].contains(u.id) &&
+                      (!state.studentApp || u.role == UserRole.student)))
                     ListTile(
                       leading: Icon(switch (u.role) {
                         UserRole.student => Icons.school_outlined,
