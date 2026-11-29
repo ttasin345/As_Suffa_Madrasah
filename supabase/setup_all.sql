@@ -884,9 +884,18 @@ begin
       '❓ নতুন কুইজ', new.title, jsonb_build_object('kind', 'quiz', 'id', new.id));
 
   when 'class_sessions' then
-    perform push_enqueue(push_batch_students(new.batch_id),
-      '📅 নতুন ক্লাস', new.title || ' · ' || bn_time(new.starts_at),
-      jsonb_build_object('kind', 'class', 'id', new.id));
+    -- A weekly class is saved as one row per week: announce only the first.
+    -- (The 15-minute reminder still comes for every week.)
+    if not exists (
+      select 1 from class_sessions c
+      where c.batch_id = new.batch_id and c.title = new.title and c.id <> new.id
+        and c.starts_at < new.starts_at
+        and extract(epoch from new.starts_at - c.starts_at)::bigint % (7 * 86400) = 0
+    ) then
+      perform push_enqueue(push_batch_students(new.batch_id),
+        '📅 নতুন ক্লাস', new.title || ' · ' || bn_time(new.starts_at),
+        jsonb_build_object('kind', 'class', 'id', new.id));
+    end if;
 
   when 'submissions' then
     select h.title, h.batch_id, h.max_marks into what, b, max_marks from homework h where h.id = new.homework_id;

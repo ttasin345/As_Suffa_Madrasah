@@ -69,7 +69,8 @@ insert into announcements (batch_id, title, author_id) values
   ('00000000-0000-0000-0000-0000000000b1', 'Class moved', '00000000-0000-0000-0000-00000000000b');
 insert into class_sessions (id, batch_id, title, starts_at) values
   ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000b1', 'Tajweed', now() + interval '10 minutes'),
-  ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000b1', 'Later', now() + interval '3 hours');
+  ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000b1', 'Later', now() + interval '3 hours'),
+  ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000b1', 'Later', now() + interval '7 days 3 hours');
 reset role;
 
 do $$ begin
@@ -84,6 +85,7 @@ do $$ begin
     'batch notice goes to the student, not the teacher who posted it';
   assert (select count(*) from push_outbox where '00000000-0000-0000-0000-00000000000e' = any (user_ids)) = 0,
     'people without a phone registered (or outside the batch) get nothing';
+  assert (select count(*) from push_outbox where title = '📅 নতুন ক্লাস') = 2, 'a weekly class is announced once';
   assert (select count(*) from test_pings) > 0, 'the send function was pinged';
 end $$;
 
