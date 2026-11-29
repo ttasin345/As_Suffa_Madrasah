@@ -101,6 +101,14 @@ do $$ begin
   update hifz_records set grade = 'excellent';
   assert (select grade from hifz_records) = 'good', 'student cannot change hifz';
 end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+do $$ begin
+  assert (select week_ayahs from hifz_leaderboard('00000000-0000-0000-0000-0000000000b1')) = 10, 'leaderboard counts the week';
+  begin
+    perform hifz_leaderboard('00000000-0000-0000-0000-0000000000b2');
+    raise exception 'student saw another batch leaderboard';
+  exception when insufficient_privilege then null; end;
+end $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
 do $$ begin
   assert (select count(*) from hifz_records) = 0, 'stranger sees no hifz';

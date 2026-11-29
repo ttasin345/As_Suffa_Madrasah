@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
+import 'data/activity.dart';
 import 'data/app_state.dart';
 import 'data/backend.dart';
 import 'models/models.dart';
@@ -18,7 +19,7 @@ Future<void> main() async {
     await Supabase.initialize(url: Config.supabaseUrl, publishableKey: Config.supabaseAnonKey);
     backend = Backend(Supabase.instance.client);
   }
-  final state = AppState(backend: backend);
+  final state = AppState(backend: backend, seenStore: backend == null ? null : await PrefsSeenStore.open());
   runApp(AssuffahApp(state: state));
   await state.start();
 }
@@ -59,6 +60,21 @@ class _StatusOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final error = state.error;
+    final news = state.news;
+    if (news != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (state.news == null) return;
+        state.clearNews();
+        _messenger.currentState?.showSnackBar(SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Row(children: [
+            const Icon(Icons.notifications_active, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(child: Text(news)),
+          ]),
+        ));
+      });
+    }
     if (error != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (state.error == null) return;

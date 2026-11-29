@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/live.dart';
 import '../hifz_screens.dart';
 import '../manage_screens.dart';
 
@@ -28,6 +29,7 @@ class _AdminHomeState extends State<AdminHome> {
       appBar: AppBar(
         title: Text(_titles[_tab]),
         actions: [
+          const NotificationBell(),
           IconButton(
             tooltip: 'হিফজের অগ্রগতি',
             icon: const Icon(Icons.auto_stories_outlined),
@@ -39,7 +41,7 @@ class _AdminHomeState extends State<AdminHome> {
           IconButton(tooltip: 'বের হোন', icon: const Icon(Icons.logout), onPressed: state.signOut),
         ],
       ),
-      body: pages[_tab],
+      body: RefreshIndicator(onRefresh: state.refresh, child: pages[_tab]),
       floatingActionButton: switch (_tab) {
         2 => FloatingActionButton.extended(
             icon: const Icon(Icons.add),

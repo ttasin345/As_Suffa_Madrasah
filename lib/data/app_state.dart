@@ -1,8 +1,13 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/widgets.dart';
 
 import '../config.dart';
 
 import '../models/models.dart';
+import 'achievements.dart';
+import 'activity.dart';
 import 'backend.dart';
 import 'quran.dart';
 import 'sample_data.dart';
@@ -12,12 +17,15 @@ import 'sample_data.dart';
 /// With no [backend] it runs in demo mode on sample data held in memory.
 /// With a backend, every action is saved to Supabase and the data is then
 /// reloaded, so the screens always show what the server has.
-class AppState extends ChangeNotifier {
-  AppState({this.backend}) {
+class AppState extends ChangeNotifier with WidgetsBindingObserver {
+  AppState({this.backend, SeenStore? seenStore}) : seenStore = seenStore ?? MemorySeenStore() {
     if (backend == null) SampleData.load(this);
   }
 
   final Backend? backend;
+
+  /// Remembers which notifications each person has already seen.
+  final SeenStore seenStore;
   bool get isDemo => backend == null;
 
   final List<AppUser> users = [];
@@ -58,9 +66,13 @@ class AppState extends ChangeNotifier {
         ..addAll(await b.loadCourses());
       if (b.userId != null) await _reload();
     });
+    _afterSignIn();
   }
 
-  Future<void> refresh() => _guard(_reload);
+  Future<void> refresh() async {
+    if (isDemo) return;
+    await _guard(_reload);
+  }
 
   Future<void> _reload() async {
     final b = backend!;
@@ -150,6 +162,7 @@ class AppState extends ChangeNotifier {
   /// Demo mode only: pick any sample person.
   void signInAs(AppUser user) {
     currentUser = user;
+    _afterSignIn();
     notifyListeners();
   }
 
@@ -161,6 +174,7 @@ class AppState extends ChangeNotifier {
       await backend!.verifyCode(phone, code);
       await _reload();
     });
+    _afterSignIn();
     if (ok && currentUser == null) {
       error = 'এই নম্বরটি এখনো অনুমোদিত হয়নি। ভর্তির আবেদন করুন বা অফিসে যোগাযোগ করুন।';
       await backend!.signOut();
@@ -171,6 +185,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    _stopLive();
     if (backend != null) await _guard(backend!.signOut);
     currentUser = null;
     if (backend != null) {
@@ -503,6 +518,131 @@ class AppState extends ChangeNotifier {
       users[i] = AppUser(id: u.id, name: u.name, phone: u.phone, role: u.role, batchIds: ids);
       if (currentUser?.id == u.id) currentUser = users[i];
     }
+  }
+
+  // ---------- live updates and notifications ----------
+
+  Set<String> _seen = {};
+  StreamSubscription<void>? _changes;
+  Timer? _poll;
+  Timer? _debounce;
+  bool _refreshing = false;
+
+  /// A short line about something new that just arrived, shown once as a
+  /// pop-up message, then cleared.
+  String? news;
+
+  void clearNews() => news = null;
+
+  void _afterSignIn() {
+    final me = currentUser;
+    if (me == null) return;
+    final stored = seenStore.load(me.id);
+    if (stored == null) {
+      // First time on this device: don't flood the bell with old things.
+      _seen = activityFor(this, me).map((a) => a.key).toSet();
+      seenStore.save(me.id, _seen);
+    } else {
+      _seen = stored;
+    }
+    _startLive();
+  }
+
+  /// Everything for the signed-in person, newest first.
+  List<ActivityItem> get activity => currentUser == null ? const [] : activityFor(this, currentUser!);
+
+  bool isSeen(ActivityItem a) => _seen.contains(a.key);
+
+  List<ActivityItem> get unreadActivity => activity.where((a) => !_seen.contains(a.key)).toList();
+
+  int get unreadCount => unreadActivity.length;
+
+  /// Unread messages from [personId].
+  int unreadFrom(String personId) =>
+      unreadActivity.where((a) => a.kind == ActivityKind.message && a.personId == personId).length;
+
+  int get unreadMessages => unreadActivity.where((a) => a.kind == ActivityKind.message).length;
+
+  /// Badges earned since the student last looked.
+  List<ActivityItem> get newBadges => unreadActivity.where((a) => a.kind == ActivityKind.badge).toList();
+
+  void markSeen(Iterable<String> keys) {
+    final me = currentUser;
+    if (me == null) return;
+    // Keep only keys that still exist, so the list doesn't grow forever.
+    final current = activity.map((a) => a.key).toSet();
+    _seen = {..._seen.where(current.contains), ...keys};
+    seenStore.save(me.id, _seen);
+    notifyListeners();
+  }
+
+  void markAllSeen() => markSeen(activity.map((a) => a.key));
+
+  void _startLive() {
+    final b = backend;
+    if (b == null || _poll != null) return;
+    WidgetsBinding.instance.addObserver(this);
+    _changes = b.changes().listen((_) {
+      _debounce?.cancel();
+      _debounce = Timer(const Duration(milliseconds: 800), silentRefresh);
+    });
+    // In case live updates are not switched on for a table, check now and then.
+    _poll = Timer.periodic(const Duration(seconds: 45), (_) => silentRefresh());
+  }
+
+  void _stopLive() {
+    if (_poll == null) return;
+    WidgetsBinding.instance.removeObserver(this);
+    _changes?.cancel();
+    _poll?.cancel();
+    _debounce?.cancel();
+    _changes = null;
+    _poll = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) silentRefresh();
+  }
+
+  /// Reloads in the background, without the progress bar, and tells the
+  /// person about anything new.
+  Future<void> silentRefresh() async {
+    if (backend == null || currentUser == null || _refreshing) return;
+    _refreshing = true;
+    final before = unreadActivity.map((a) => a.key).toSet();
+    try {
+      await _reload();
+      if (currentUser == null) return;
+      final fresh = unreadActivity.where((a) => !before.contains(a.key)).toList();
+      if (fresh.isNotEmpty) {
+        news = fresh.length == 1 ? fresh.first.title : '${fresh.first.title} এবং আরও ${_bnCount(fresh.length - 1)}টি';
+      }
+      notifyListeners();
+    } catch (_) {
+      // Stay quiet; the next try or a manual refresh will catch up.
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  String _bnCount(int n) => n.toString().split('').map((c) => '০১২৩৪৫৬৭৮৯'[int.parse(c)]).join();
+
+  /// Weekly hifz leaderboard for a batch.
+  Future<List<LeaderRow>> hifzLeaderboard(String batchId) async {
+    final b = backend;
+    if (b == null || currentUser?.role != UserRole.student) return localLeaderboard(this, batchId);
+    try {
+      return sortLeaderboard(await b.hifzLeaderboard(batchId));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopLive();
+    super.dispose();
   }
 
   // ---------- hifz (Quran memorisation) ----------

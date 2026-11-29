@@ -1,10 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/app_state.dart';
+import '../data/hifz_summary.dart';
 import '../data/quran.dart';
 import '../models/models.dart';
 import '../widgets/common.dart';
+import 'achievements_screen.dart';
+
+export '../data/hifz_summary.dart';
 
 // ---------- labels ----------
 
@@ -37,57 +40,6 @@ Color hifzGradeColor(HifzGrade g) => switch (g) {
 String surahLabel(int surah) => '${bn(surah)}. ${surahNames[surah - 1]}';
 
 String _percent(double f) => '${bn((f * 100).toStringAsFixed(f > 0 && f < 0.1 ? 1 : 0))}%';
-
-// ---------- progress numbers ----------
-
-/// A student's hifz progress, worked out from their records.
-class HifzSummary {
-  HifzSummary(AppState state, String studentId)
-      : records = state.hifzOf(studentId),
-        memorised = state.memorisedAyahs(studentId);
-
-  final List<HifzRecord> records;
-  final Set<int> memorised;
-
-  double get fraction => memorised.length / totalAyahs;
-
-  double paraFraction(int para) =>
-      paraRange(para).where(memorised.contains).length / paraLength(para);
-
-  int get completeParas => [for (var p = 1; p <= 30; p++) p].where((p) => paraFraction(p) >= 1).length;
-
-  int get completeSurahs =>
-      [for (var s = 1; s <= 114; s++) s].where((s) => surahRange(s).every(memorised.contains)).length;
-
-  HifzRecord? get lastSabaq {
-    for (final r in records) {
-      if (r.kind == HifzKind.sabaq) return r;
-    }
-    return null;
-  }
-
-  /// New ayahs accepted in the last 7 days.
-  int get ayahsThisWeek {
-    final since = DateTime.now().subtract(const Duration(days: 7));
-    return records
-        .where((r) => r.countsAsMemorised && r.date.isAfter(since))
-        .fold(0, (sum, r) => sum + r.ayahCount);
-  }
-
-  /// Days in a row, up to today or yesterday, with at least one recitation.
-  int get streak {
-    final days = {for (final r in records) DateTime(r.date.year, r.date.month, r.date.day)};
-    final now = DateTime.now();
-    var day = DateTime(now.year, now.month, now.day);
-    if (!days.contains(day)) day = day.subtract(const Duration(days: 1));
-    var count = 0;
-    while (days.contains(day)) {
-      count++;
-      day = DateTime(day.year, day.month, day.day - 1);
-    }
-    return count;
-  }
-}
 
 // ---------- small card for the student's home ----------
 
@@ -147,7 +99,24 @@ class HifzProgressScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(canEdit ? 'হিফজ: ${student.name}' : 'আমার হিফজ')),
+      appBar: AppBar(
+        title: Text(canEdit ? 'হিফজ: ${student.name}' : 'আমার হিফজ'),
+        actions: [
+          for (final b in state.batchesFor(student).take(1))
+            IconButton(
+              tooltip: 'লিডারবোর্ড',
+              icon: const Icon(Icons.leaderboard_outlined),
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => LeaderboardScreen(batch: b))),
+            ),
+          IconButton(
+            tooltip: 'অর্জন',
+            icon: const Icon(Icons.emoji_events_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => AchievementsScreen(studentId: studentId))),
+          ),
+        ],
+      ),
       floatingActionButton: canEdit
           ? FloatingActionButton.extended(
               icon: const Icon(Icons.add),
@@ -297,7 +266,18 @@ class HifzStudentsScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 24),
               children: [
                 for (final b in batches) ...[
-                  SectionTitle(b.name),
+                  Row(children: [
+                    Expanded(child: SectionTitle(b.name)),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8, top: 12),
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.leaderboard_outlined),
+                        label: const Text('লিডারবোর্ড'),
+                        onPressed: () => Navigator.of(context)
+                            .push(MaterialPageRoute(builder: (_) => LeaderboardScreen(batch: b))),
+                      ),
+                    ),
+                  ]),
                   if (state.studentsIn(b.id).isEmpty) const EmptyNote('এই ব্যাচে কোনো শিক্ষার্থী নেই'),
                   for (final st in state.studentsIn(b.id))
                     Builder(builder: (context) {

@@ -5,6 +5,11 @@ It is built with Flutter, so the same code runs on Android, iPhone, Windows, Mac
 
 ## What works now (with sample data)
 
+**Everyone**
+- Live updates: new messages, notices, marks and hifz records appear on their own, with a pop-up note when something new arrives. Pull down on any page to refresh.
+- A notification bell with an unread count, and unread badges on the Messages tab and on each conversation.
+- Class countdowns ("১২ মিনিট পর") and a red "এখন চলছে" (live now) label, plus a banner on the student's home page while their class is on.
+
 **Students**
 - Sign in with a phone number. A demo list also lets you try the app as any role.
 - Apply for admission from the app (this replaces the Google Form).
@@ -14,6 +19,7 @@ It is built with Flutter, so the same code runs on Android, iPhone, Windows, Mac
 - Quizzes: multiple choice, marked straight away.
 - Results: homework marks with teacher comments, quiz scores, and attendance.
 - Messages with their teacher.
+- Badges (first sabaq, 7- and 30-day streaks, complete surahs, Amma para, full quiz marks and more), with a celebration when a new one is earned. Each batch also has a weekly hifz leaderboard.
 - Hifz: see how much of the Quran they have memorised, para by para, and the teacher's notes on each day's reading.
 - Fees: report a bKash / Nagad / Rocket payment with its TrxID and see whether it was confirmed.
 
@@ -36,13 +42,14 @@ The app saves its data in **Supabase**, and its files (recordings, PDF notes) in
 
 - `supabase/migrations/0001_init.sql`: tables and access rules. Students see only their own batches, marks and fees, and they can't read quiz answers or mark their own work.
 - `supabase/migrations/0003_hifz.sql`: the hifz record table. Teachers write records for students in their batches, and students can only read their own.
+- `supabase/migrations/0004_live.sql`: switches on live updates for the app's tables, and adds the weekly hifz leaderboard.
 - `supabase/seed.sql`: the two courses from the website, and the first office account.
 - `supabase/functions/files`: hands out short-lived upload and download links for R2.
 - `supabase/tests`: checks the access rules on a local Postgres.
 
 ## Not done yet
 
-- Push notifications for class reminders, and live updating of chat (for now, tap refresh).
+- Phone notifications when the app is closed (live updates work while it is open).
 - Very large class videos: they are uploaded in one piece, so a long video can fail on a slow connection.
 - Certificates, forums, payments inside the app, and a parent view.
 

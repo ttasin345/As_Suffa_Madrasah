@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
+import 'achievements.dart';
 
 /// Everything the app reads from and writes to Supabase.
 ///
@@ -375,7 +377,39 @@ class Backend {
   Future<void> setBatchTeacher(String batchId, String? teacherId) =>
       client.from('batches').update({'teacher_id': teacherId}).eq('id', batchId);
 
+  // ---------- live updates ----------
+
+  /// Fires whenever a row this person can see is added, changed or removed.
+  Stream<void> changes() {
+    late final RealtimeChannel channel;
+    final controller = StreamController<void>(
+      onCancel: () => client.removeChannel(channel),
+    );
+    channel = client
+        .channel('db-changes')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          callback: (_) => controller.add(null),
+        )
+        .subscribe();
+    return controller.stream;
+  }
+
   // ---------- hifz ----------
+
+  Future<List<LeaderRow>> hifzLeaderboard(String batchId) async {
+    final rows = await client.rpc('hifz_leaderboard', params: {'target_batch': batchId}) as List;
+    return [
+      for (final r in rows)
+        LeaderRow(
+          studentId: r['student_id'] as String,
+          name: r['name'] as String,
+          weekAyahs: (r['week_ayahs'] as num).toInt(),
+          totalAyahs: (r['total_ayahs'] as num).toInt(),
+        ),
+    ];
+  }
 
   Future<void> addHifzRecord(String studentId, DateTime date, HifzKind kind, int surah,
           int fromAyah, int toAyah, HifzGrade grade, int mistakes, String note) =>

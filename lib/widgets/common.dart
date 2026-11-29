@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/app_state.dart';
 import '../models/models.dart';
+import 'live.dart';
 
 /// Makes [AppState] available to every screen and rebuilds them on change.
 class AppScope extends InheritedNotifier<AppState> {
@@ -141,7 +142,10 @@ class ClassCard extends StatelessWidget {
       child: ListTile(
         leading: const CircleAvatar(child: Icon(Icons.videocam_outlined)),
         title: Text(session.title),
-        subtitle: Text('${bnDateTime(session.start)}\n${batch.name}'),
+        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${bnDateTime(session.start)}\n${batch.name}'),
+          ClassStatusChip(session: session),
+        ]),
         isThreeLine: true,
         trailing: trailing ??
             FilledButton(
