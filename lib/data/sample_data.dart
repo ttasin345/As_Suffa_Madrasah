@@ -82,7 +82,11 @@ class SampleData {
       ClassSession(id: 'c2', batchId: 'b1', title: 'ফজরের পর তিলাওয়াত', start: at(1, 5, 30), duration: const Duration(hours: 1), meetingUrl: 'https://meet.google.com/'),
       ClassSession(id: 'c3', batchId: 'b2', title: 'কায়েদা: পাঠ ৫', start: at(0, 21), duration: const Duration(hours: 1), meetingUrl: 'https://zoom.us/'),
       ClassSession(id: 'c4', batchId: 'b2', title: 'মাসনূন দোয়া', start: at(1, 21), duration: const Duration(hours: 1), meetingUrl: 'https://zoom.us/'),
+      // Earlier classes: one with attendance taken, one still waiting for it.
+      ClassSession(id: 'c5', batchId: 'b1', title: 'হরকত অনুশীলন', start: at(-3, 21), duration: const Duration(hours: 1), meetingUrl: 'https://meet.google.com/'),
+      ClassSession(id: 'c6', batchId: 'b1', title: 'তানভীন ও সুকুন', start: at(-1, 21), duration: const Duration(hours: 1), meetingUrl: 'https://meet.google.com/'),
     ]);
+    s.attendance['c5'] = {'s1'};
 
     s.homework.addAll([
       Homework(id: 'h1', batchId: 'b1', title: 'সূরা ফাতিহা তিলাওয়াত রেকর্ড', instructions: 'সূরা ফাতিহা ধীরে ধীরে তিলাওয়াত করে রেকর্ড পাঠান।', kind: HomeworkKind.recitation, due: at(2, 23)),

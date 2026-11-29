@@ -109,7 +109,9 @@ class _HomeTab extends StatelessWidget {
               leading: Icon(h.kind == HomeworkKind.recitation ? Icons.mic_none : Icons.edit_note),
               title: Text(h.title),
               subtitle: Text('শেষ সময়: ${bnDateTime(h.due)}'),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: h.due.isBefore(DateTime.now())
+                  ? const StatusChip('সময় শেষ', color: Colors.red)
+                  : const Icon(Icons.chevron_right),
               onTap: onOpenWork,
             ),
           ),
@@ -192,15 +194,22 @@ class CourseDetailScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.play_lesson_outlined),
                     title: Text(l.title),
-                    subtitle: Wrap(spacing: 8, children: [
-                      if (l.recordingUrl != null) const StatusChip('রেকর্ডিং'),
-                      if (l.notesUrl != null) const StatusChip('পিডিএফ নোট'),
-                      if (l.recordingUrl == null && l.notesUrl == null)
-                        const Text('শীঘ্রই আসছে'),
-                    ]),
-                    onTap: l.recordingUrl == null && l.notesUrl == null
-                        ? null
-                        : () => _openLessonFile(context, l),
+                    subtitle: l.recordingUrl == null && l.notesUrl == null
+                        ? const Text('শীঘ্রই আসছে')
+                        : Wrap(spacing: 8, runSpacing: 4, children: [
+                            if (l.recordingUrl != null)
+                              ActionChip(
+                                avatar: const Icon(Icons.play_circle_outline, size: 18),
+                                label: const Text('রেকর্ডিং দেখুন'),
+                                onPressed: () => _openLessonFile(context, l.recordingUrl!),
+                              ),
+                            if (l.notesUrl != null)
+                              ActionChip(
+                                avatar: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                                label: const Text('পিডিএফ নোট'),
+                                onPressed: () => _openLessonFile(context, l.notesUrl!),
+                              ),
+                          ]),
                   ),
               ],
             ),
@@ -209,7 +218,7 @@ class CourseDetailScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _openLessonFile(BuildContext context, Lesson l) async {
+  Future<void> _openLessonFile(BuildContext context, String key) async {
     final state = AppScope.of(context);
     if (state.isDemo) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -217,7 +226,6 @@ class CourseDetailScreen extends StatelessWidget {
       ));
       return;
     }
-    final key = l.recordingUrl ?? l.notesUrl!;
     final url = await state.fileUrl(key);
     if (url != null && context.mounted) await openLink(context, url);
   }

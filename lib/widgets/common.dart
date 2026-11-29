@@ -89,6 +89,26 @@ Future<void> openLink(BuildContext context, String url) async {
   }
 }
 
+/// Asks before something is deleted for good. True when the person agrees.
+Future<bool> confirmDelete(BuildContext context, String title, String body) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('মুছুন'),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
 class SectionTitle extends StatelessWidget {
   const SectionTitle(this.text, {super.key});
   final String text;
@@ -158,17 +178,35 @@ class ClassCard extends StatelessWidget {
 }
 
 class AnnouncementCard extends StatelessWidget {
-  const AnnouncementCard({super.key, required this.announcement});
+  const AnnouncementCard({super.key, required this.announcement, this.showAudience = false});
   final Announcement announcement;
 
+  /// Staff also see who the notice went to.
+  final bool showAudience;
+
   @override
-  Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: ListTile(
-          leading: const Icon(Icons.campaign_outlined),
-          title: Text(announcement.title),
-          subtitle: Text('${announcement.body}\n— ${announcement.authorName}, ${bnDate(announcement.postedAt)}'),
-          isThreeLine: true,
-        ),
-      );
+  Widget build(BuildContext context) {
+    final a = announcement;
+    String? audience;
+    if (showAudience) {
+      final match = AppScope.of(context).batches.where((b) => b.id == a.batchId);
+      audience = a.batchId == null
+          ? 'সবার জন্য'
+          : match.isEmpty
+              ? null
+              : match.first.name;
+    }
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: ListTile(
+        leading: const Icon(Icons.campaign_outlined),
+        title: Text(a.title),
+        subtitle: Text([
+          if (a.body.isNotEmpty) a.body,
+          '— ${a.authorName}, ${bnDate(a.postedAt)}${audience == null ? '' : ' • $audience'}',
+        ].join('\n')),
+        isThreeLine: a.body.isNotEmpty,
+      ),
+    );
+  }
 }

@@ -38,6 +38,7 @@ class _NewClassScreenState extends State<NewClassScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: _batchId,
             decoration: const InputDecoration(labelText: 'ব্যাচ', border: OutlineInputBorder()),
             items: [for (final b in widget.batches) DropdownMenuItem(value: b.id, child: Text(b.name))],
@@ -71,27 +72,25 @@ class _NewClassScreenState extends State<NewClassScreen> {
               if (t != null) setState(() => _time = t);
             },
           ),
-          Row(children: [
-            const Text('সময়কাল:'),
-            const SizedBox(width: 12),
-            DropdownButton<int>(
-              value: _minutes,
-              items: [for (final m in [30, 45, 60, 90, 120]) DropdownMenuItem(value: m, child: Text('${bn(m)} মিনিট'))],
-              onChanged: (v) => setState(() => _minutes = v!),
-            ),
-          ]),
-          Row(children: [
-            const Text('প্রতি সপ্তাহে একই সময়ে:'),
-            const SizedBox(width: 12),
-            DropdownButton<int>(
-              value: _repeatWeeks,
-              items: [
-                for (final w in [1, 4, 8, 12, 24])
-                  DropdownMenuItem(value: w, child: Text(w == 1 ? 'শুধু একবার' : '${bn(w)} সপ্তাহ')),
-              ],
-              onChanged: (v) => setState(() => _repeatWeeks = v!),
-            ),
-          ]),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<int>(
+            isExpanded: true,
+            initialValue: _minutes,
+            decoration: const InputDecoration(labelText: 'সময়কাল', border: OutlineInputBorder()),
+            items: [for (final m in [30, 45, 60, 90, 120]) DropdownMenuItem(value: m, child: Text('${bn(m)} মিনিট'))],
+            onChanged: (v) => setState(() => _minutes = v!),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            isExpanded: true,
+            initialValue: _repeatWeeks,
+            decoration: const InputDecoration(labelText: 'প্রতি সপ্তাহে একই সময়ে', border: OutlineInputBorder()),
+            items: [
+              for (final w in [1, 4, 8, 12, 24])
+                DropdownMenuItem(value: w, child: Text(w == 1 ? 'শুধু একবার' : '${bn(w)} সপ্তাহ')),
+            ],
+            onChanged: (v) => setState(() => _repeatWeeks = v!),
+          ),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: state.loading
@@ -186,6 +185,7 @@ class _NewQuizScreenState extends State<NewQuizScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: _batchId,
             decoration: const InputDecoration(labelText: 'ব্যাচ', border: OutlineInputBorder()),
             items: [for (final b in widget.batches) DropdownMenuItem(value: b.id, child: Text(b.name))],

@@ -5,6 +5,8 @@ import '../../widgets/common.dart';
 import '../../widgets/live.dart';
 import '../hifz_screens.dart';
 import '../manage_screens.dart';
+import '../messages_screen.dart';
+import '../notices_screen.dart';
 
 /// Principal / office view: admissions, fee checks, and batches.
 class AdminHome extends StatefulWidget {
@@ -16,12 +18,12 @@ class AdminHome extends StatefulWidget {
 
 class _AdminHomeState extends State<AdminHome> {
   int _tab = 0;
-  static const _titles = ['ভর্তির আবেদন', 'ফি যাচাই', 'ব্যাচ ও ক্লাস', 'শিক্ষক ও অনুমতি'];
+  static const _titles = ['ভর্তির আবেদন', 'ফি যাচাই', 'ব্যাচ ও ক্লাস', 'শিক্ষক ও অনুমতি', 'বার্তা'];
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    const pages = [_AdmissionsTab(), _FeesTab(), _BatchesTab(), _PeopleTab()];
+    const pages = [_AdmissionsTab(), _FeesTab(), _BatchesTab(), _PeopleTab(), MessagesScreen()];
     final pendingAdmissions = state.admissions.where((a) => a.status == AdmissionStatus.pending).length;
     final pendingFees = state.payments.where((p) => p.status == PaymentStatus.pending).length;
 
@@ -31,14 +33,27 @@ class _AdminHomeState extends State<AdminHome> {
         actions: [
           const NotificationBell(),
           IconButton(
-            tooltip: 'হিফজের অগ্রগতি',
-            icon: const Icon(Icons.auto_stories_outlined),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const HifzStudentsScreen())),
+            tooltip: 'নোটিশ',
+            icon: const Icon(Icons.campaign_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => Scaffold(appBar: AppBar(title: const Text('নোটিশ')), body: const NoticesTab()))),
           ),
           if (!state.isDemo)
             IconButton(tooltip: 'নতুন তথ্য আনুন', icon: const Icon(Icons.refresh), onPressed: state.refresh),
-          IconButton(tooltip: 'বের হোন', icon: const Icon(Icons.logout), onPressed: state.signOut),
+          PopupMenuButton<String>(
+            tooltip: 'আরও',
+            onSelected: (v) {
+              if (v == 'hifz') {
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HifzStudentsScreen()));
+              }
+              if (v == 'logout') state.signOut();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                  value: 'hifz', child: ListTile(leading: Icon(Icons.auto_stories_outlined), title: Text('হিফজের অগ্রগতি'))),
+              PopupMenuItem(value: 'logout', child: ListTile(leading: Icon(Icons.logout), title: Text('বের হোন'))),
+            ],
+          ),
         ],
       ),
       body: RefreshIndicator(onRefresh: state.refresh, child: pages[_tab]),
@@ -69,6 +84,14 @@ class _AdminHomeState extends State<AdminHome> {
           ),
           const NavigationDestination(icon: Icon(Icons.groups_outlined), label: 'ব্যাচ'),
           const NavigationDestination(icon: Icon(Icons.badge_outlined), label: 'শিক্ষক'),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: state.unreadMessages > 0,
+              label: Text(bn(state.unreadMessages)),
+              child: const Icon(Icons.chat_outlined),
+            ),
+            label: 'বার্তা',
+          ),
         ],
       ),
     );
@@ -324,6 +347,7 @@ class _NewBatchScreenState extends State<NewBatchScreen> {
           TextField(controller: _name, decoration: const InputDecoration(labelText: 'ব্যাচের নাম (যেমন: আলেমা ২০২৭ — বোনদের)', border: OutlineInputBorder())),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: _courseId,
             decoration: const InputDecoration(labelText: 'কোর্স', border: OutlineInputBorder()),
             items: [for (final c in state.courses) DropdownMenuItem(value: c.id, child: Text(c.title))],
@@ -337,6 +361,7 @@ class _NewBatchScreenState extends State<NewBatchScreen> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String?>(
+            isExpanded: true,
             initialValue: _teacherId,
             decoration: const InputDecoration(labelText: 'শিক্ষক (পরে বাছাই করা যাবে)', border: OutlineInputBorder()),
             items: [

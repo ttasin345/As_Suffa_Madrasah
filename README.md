@@ -27,17 +27,18 @@ Each GitHub build makes both: `as-suffah-app` and `as-suffah-student-app` under 
 - Courses: each course is split into semesters/stages and lessons, with recordings and PDF notes.
 - Homework: record a Quran recitation with the microphone (and listen back first) or write an answer, then submit it.
 - Quizzes: multiple choice, marked straight away.
-- Results: homework marks with teacher comments, quiz scores, and attendance.
-- Messages with their teacher.
+- Results: homework marks with teacher comments, quiz scores, and attendance. Late homework is marked "সময় শেষ", and each quiz can be taken once.
+- Messages with their teachers and the office.
 - Badges (first sabaq, 7- and 30-day streaks, complete surahs, Amma para, full quiz marks and more), with a celebration when a new one is earned. Each batch also has a weekly hifz leaderboard.
 - Hifz: see how much of the Quran they have memorised, para by para, and the teacher's notes on each day's reading.
 - Fees: report a bKash / Nagad / Rocket payment with its TrxID and see whether it was confirmed.
 
 **Teachers**
 - Their batches and upcoming classes, where they can change the Zoom/Meet link and take attendance.
-- Schedule classes (one-off or weekly), set homework and multiple-choice quizzes, listen to recitations, mark them and leave feedback.
+- Classes from the last 14 days, with a reminder for any class whose attendance hasn't been taken. Attendance starts with everyone ticked, has "everyone present / absent" buttons, and is saved for the whole class at once.
+- Schedule classes (one-off or weekly), set homework (with its full marks and exact due time) and multiple-choice quizzes, listen to recitations, mark them and leave feedback. Late submissions are labelled. Homework and quizzes can be deleted.
 - Upload lesson recordings and PDF notes, and add lessons.
-- Post notices to their batch, and message students.
+- Post notices to one batch or all their batches, and message any student in their batches or the office.
 - Hifz tracker: write each student's daily sabaq (new portion), sabqi and manzil (revision) by surah and ayah, with a grade, mistakes and a note. The app works out each student's progress (ayahs, paras and surahs memorised, this week's new ayahs, streak).
 
 **Admin (principal / office)**
@@ -45,6 +46,7 @@ Each GitHub build makes both: `as-suffah-app` and `as-suffah-student-app` under 
 - Confirm or reject reported fee payments.
 - See every student's hifz progress (from the book icon, or by tapping a student in a batch).
 - Add teachers and office staff, create batches, assign teachers, and schedule classes.
+- Post notices to everyone or to one batch, and message anyone.
 
 ## Online services
 
