@@ -70,8 +70,9 @@ void main() {
     expect(state.attemptOf('qz1', 's1')!.score, 2);
   });
 
-  test('app is in demo mode without server settings', () {
-    expect(Config.hasBackend, isFalse);
+  test('app connects to the madrasah project by default; AppState without a backend is demo', () {
+    expect(Config.hasBackend, isTrue);
+    expect(Config.supabaseUrl, contains('ftywzpjdhhmupkgcyrap'));
     expect(AppState().isDemo, isTrue);
   });
 
