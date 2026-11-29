@@ -78,6 +78,43 @@ void main() {
     });
   });
 
+  group('cash fees', () {
+    test('the office records a cash fee and it counts as paid', () async {
+      final state = AppState()..payments.clear();
+      state.signInAs(state.userById('ad1'));
+      expect(await state.recordCashPayment(state.userById('s2'), month, 500), isTrue);
+      final p = state.payments.single;
+      expect(p.method, PaymentMethod.cash);
+      expect(p.status, PaymentStatus.confirmed);
+      expect(p.transactionId, startsWith('CASH-'));
+      expect(monthDues(state, month).single.status, DueStatus.paid);
+    });
+
+    test('students can only report mobile payments', () {
+      expect(mobilePaymentMethods, isNot(contains(PaymentMethod.cash)));
+    });
+
+    testWidgets('the office takes cash from a student\'s page', (tester) async {
+      final state = AppState()..payments.clear();
+      await tester.pumpWidget(AssuffahApp(state: state));
+      state.signInAs(state.userById('ad1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('শিক্ষার্থী').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ফাতিমা (নমুনা ছাত্রী)'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('ক্যাশ ফি গ্রহণ'), 200);
+      await tester.tap(find.text('ক্যাশ ফি গ্রহণ'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '500'), findsOneWidget);
+      await tester.tap(find.text('গ্রহণ করুন'));
+      await tester.pumpAndSettle();
+      expect(state.payments.single.amount, 500);
+      expect(find.text('পরিশোধিত'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('students', () {
     test('report counts attendance, homework and quizzes', () async {
       final state = AppState();

@@ -47,7 +47,7 @@ Each GitHub build makes both: `as-suffah-app` and `as-suffah-student-app` under 
 - A Students tab: search, filter by batch, and open any student's page. Add a student by hand (they join the batch at their first sign-in), add them to another batch, move them, or take them out of a batch.
 - Monthly fees: pick a month and see who has paid, who is waiting for checking, who paid part, and who hasn't paid, with the total collected.
 - Approve or reject admissions and place each new student in a batch (brothers' and sisters' batches are separate).
-- Confirm or reject reported fee payments.
+- Confirm or reject reported fee payments, and record a fee paid in cash from the student's page (needs `0006_office.sql`).
 - See every student's hifz progress (from the book icon, or by tapping a student in a batch).
 - Add teachers and office staff, create batches, assign teachers, and schedule classes.
 - Post notices to everyone or to one batch, and message anyone.
@@ -60,6 +60,7 @@ The app saves its data in **Supabase**, and its files (recordings, PDF notes) in
 - `supabase/migrations/0003_hifz.sql`: the hifz record table. Teachers write records for students in their batches, and students can only read their own.
 - `supabase/migrations/0004_live.sql`: switches on live updates for the app's tables, and adds the weekly hifz leaderboard.
 - `supabase/migrations/0005_push.sql`: decides who gets a phone notification for what, queues it, and sends class reminders every 5 minutes.
+- `supabase/migrations/0006_office.sql`: lets the office record a fee paid in cash (confirmed straight away, and the student is told), and refuses a second attempt at the same quiz.
 - `supabase/seed.sql`: the two courses from the website, and the first office account.
 - `supabase/functions/files`: hands out short-lived upload and download links for R2.
 - `supabase/functions/push`: sends the queued phone notifications through Firebase Cloud Messaging.

@@ -149,6 +149,17 @@ class StudentDetailScreen extends StatelessWidget {
           title: Text('$month: ${bn(due.first.expected)} টাকা'),
           trailing: DueChip(due.first),
         ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.point_of_sale_outlined),
+            label: const Text('ক্যাশ ফি গ্রহণ'),
+            onPressed: () => _takeCash(context, st),
+          ),
+        ),
+      ),
       if (history.isEmpty) const EmptyNote('কোনো পেমেন্ট নেই'),
       for (final p in history.take(6))
         ListTile(
@@ -163,6 +174,63 @@ class StudentDetailScreen extends StatelessWidget {
               }),
         ),
     ];
+  }
+}
+
+/// The office writes down a fee the student paid in person.
+Future<void> _takeCash(BuildContext context, AppUser st) async {
+  final state = AppScope.of(context);
+  final months = [...feeMonthChoices(DateTime.now()), admissionFeeLabel];
+  var month = bnMonthYear(DateTime.now());
+  int feeFor(String m) {
+    if (m != admissionFeeLabel) return monthlyFeeOf(state, st);
+    final courses = {for (final b in state.batches) if (st.batchIds.contains(b.id)) state.courseById(b.courseId)};
+    return courses.fold<int>(0, (sum, c) => sum + (c.admissionFee ?? 0));
+  }
+
+  final amount = TextEditingController(text: feeFor(month) > 0 ? '${feeFor(month)}' : '');
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) => AlertDialog(
+        title: const Text('ক্যাশ ফি গ্রহণ'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(st.name),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: month,
+            decoration: const InputDecoration(labelText: 'কোন মাসের ফি'),
+            items: [for (final m in months) DropdownMenuItem(value: m, child: Text(m))],
+            onChanged: (v) => setLocal(() {
+              month = v!;
+              final fee = feeFor(month);
+              amount.text = fee > 0 ? '$fee' : '';
+            }),
+          ),
+          TextField(
+            controller: amount,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'টাকার পরিমাণ'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('বাতিল')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('গ্রহণ করুন')),
+        ],
+      ),
+    ),
+  );
+  final taka = int.tryParse(amount.text.trim());
+  amount.dispose();
+  if (ok != true || !context.mounted) return;
+  if (taka == null || taka <= 0) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('সঠিক টাকার পরিমাণ দিন')));
+    return;
+  }
+  if (await state.recordCashPayment(st, month, taka) && context.mounted) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('$month: ${bn(taka)} টাকা গ্রহণ করা হয়েছে')));
   }
 }
 

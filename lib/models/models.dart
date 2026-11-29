@@ -225,7 +225,11 @@ class Message {
   final DateTime sentAt;
 }
 
-enum PaymentMethod { bkash, nagad, rocket }
+/// [cash] is only written by the office, for a fee paid in person.
+enum PaymentMethod { bkash, nagad, rocket, cash }
+
+/// The ways a student can report a payment from the app.
+const mobilePaymentMethods = [PaymentMethod.bkash, PaymentMethod.nagad, PaymentMethod.rocket];
 
 enum PaymentStatus { pending, confirmed, rejected }
 
