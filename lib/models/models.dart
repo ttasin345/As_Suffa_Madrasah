@@ -282,3 +282,44 @@ class AllowedPerson {
   final String name;
   final UserRole role;
 }
+
+/// Hifz (memorisation) work: a new portion, recent revision, or old revision.
+enum HifzKind { sabaq, sabqi, manzil }
+
+enum HifzGrade { excellent, good, fair, repeat }
+
+/// One recitation a teacher heard from a student on a day.
+class HifzRecord {
+  const HifzRecord({
+    required this.id,
+    required this.studentId,
+    required this.date,
+    required this.kind,
+    required this.surah,
+    required this.fromAyah,
+    required this.toAyah,
+    required this.grade,
+    this.mistakes = 0,
+    this.note = '',
+    this.recordedById,
+  });
+
+  final String id;
+  final String studentId;
+  final DateTime date;
+  final HifzKind kind;
+
+  /// 1 to 114.
+  final int surah;
+  final int fromAyah;
+  final int toAyah;
+  final HifzGrade grade;
+  final int mistakes;
+  final String note;
+  final String? recordedById;
+
+  int get ayahCount => toAyah - fromAyah + 1;
+
+  /// A new portion that the teacher accepted counts as memorised.
+  bool get countsAsMemorised => kind == HifzKind.sabaq && grade != HifzGrade.repeat;
+}

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../hifz_screens.dart';
 import '../manage_screens.dart';
 
 /// Principal / office view: admissions, fee checks, and batches.
@@ -27,6 +28,12 @@ class _AdminHomeState extends State<AdminHome> {
       appBar: AppBar(
         title: Text(_titles[_tab]),
         actions: [
+          IconButton(
+            tooltip: 'হিফজের অগ্রগতি',
+            icon: const Icon(Icons.auto_stories_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const HifzStudentsScreen())),
+          ),
           if (!state.isDemo)
             IconButton(tooltip: 'নতুন তথ্য আনুন', icon: const Icon(Icons.refresh), onPressed: state.refresh),
           IconButton(tooltip: 'বের হোন', icon: const Icon(Icons.logout), onPressed: state.signOut),
@@ -244,7 +251,15 @@ class _BatchesTab extends StatelessWidget {
                   ),
                 ]),
                 for (final s in students)
-                  ListTile(dense: true, leading: const Icon(Icons.person_outline), title: Text(s.name), subtitle: Text(s.phone)),
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(s.name),
+                    subtitle: Text(s.phone),
+                    trailing: const Icon(Icons.auto_stories_outlined, size: 20),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => HifzProgressScreen(studentId: s.id))),
+                  ),
               ],
             );
           }),

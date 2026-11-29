@@ -82,4 +82,28 @@ do $$ begin
   assert (select status from fee_payments) = 'confirmed', 'office confirms fees';
 end $$;
 reset role;
+-- Hifz progress: the teacher records, the student only reads
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+insert into hifz_records (student_id, kind, surah, from_ayah, to_ayah, grade)
+  values ('00000000-0000-0000-0000-00000000000c', 'sabaq', 78, 1, 10, 'good');
+do $$ begin
+  assert (select recorded_by from hifz_records) = '00000000-0000-0000-0000-00000000000b', 'recorder is filled in';
+end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+do $$ begin
+  assert (select count(*) from hifz_records) = 1, 'student sees own hifz';
+  begin
+    insert into hifz_records (student_id, kind, surah, from_ayah, to_ayah, grade)
+      values (auth.uid(), 'sabaq', 1, 1, 7, 'excellent');
+    raise exception 'student recorded own hifz';
+  exception when insufficient_privilege then null; end;
+  update hifz_records set grade = 'excellent';
+  assert (select grade from hifz_records) = 'good', 'student cannot change hifz';
+end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+do $$ begin
+  assert (select count(*) from hifz_records) = 0, 'stranger sees no hifz';
+end $$;
+reset role;
 select 'ALL RLS CHECKS PASSED';

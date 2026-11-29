@@ -4,6 +4,7 @@ import '../config.dart';
 
 import '../models/models.dart';
 import 'backend.dart';
+import 'quran.dart';
 import 'sample_data.dart';
 
 /// Holds the app's data and the actions people can take.
@@ -31,6 +32,7 @@ class AppState extends ChangeNotifier {
   final List<Message> messages = [];
   final List<FeePayment> payments = [];
   final List<AdmissionRequest> admissions = [];
+  final List<HifzRecord> hifzRecords = [];
 
   /// Phone numbers allowed to sign in (office only).
   final List<AllowedPerson> allowedPeople = [];
@@ -105,6 +107,9 @@ class AppState extends ChangeNotifier {
     allowedPeople
       ..clear()
       ..addAll(snap.allowedPeople);
+    hifzRecords
+      ..clear()
+      ..addAll(snap.hifzRecords);
     final me = users.where((u) => u.id == b.userId);
     currentUser = me.isEmpty ? null : me.first;
   }
@@ -170,7 +175,7 @@ class AppState extends ChangeNotifier {
     currentUser = null;
     if (backend != null) {
       for (final list in <List>[users, batches, sessions, homework, submissions, quizzes,
-          quizAttempts, announcements, messages, payments, admissions, allowedPeople]) {
+          quizAttempts, announcements, messages, payments, admissions, allowedPeople, hifzRecords]) {
         list.clear();
       }
       attendance.clear();
@@ -498,6 +503,72 @@ class AppState extends ChangeNotifier {
       users[i] = AppUser(id: u.id, name: u.name, phone: u.phone, role: u.role, batchIds: ids);
       if (currentUser?.id == u.id) currentUser = users[i];
     }
+  }
+
+  // ---------- hifz (Quran memorisation) ----------
+
+  /// A student's hifz records, newest first.
+  List<HifzRecord> hifzOf(String studentId) =>
+      hifzRecords.where((r) => r.studentId == studentId).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  /// Positions (from 0) of every ayah the student has memorised: new
+  /// portions (sabaq) the teacher accepted.
+  Set<int> memorisedAyahs(String studentId) {
+    final set = <int>{};
+    for (final r in hifzRecords) {
+      if (r.studentId != studentId || !r.countsAsMemorised) continue;
+      final last = r.toAyah.clamp(1, ayahCounts[r.surah - 1]);
+      for (var a = r.fromAyah; a <= last; a++) {
+        set.add(ayahIndex(r.surah, a));
+      }
+    }
+    return set;
+  }
+
+  /// Students a teacher can keep hifz records for (all students for the office).
+  List<AppUser> hifzStudentsFor(AppUser user) {
+    if (user.role == UserRole.admin) return usersWithRole(UserRole.student);
+    final ids = <String>{};
+    for (final b in batchesFor(user)) {
+      ids.addAll(studentsIn(b.id).map((s) => s.id));
+    }
+    return users.where((u) => ids.contains(u.id)).toList();
+  }
+
+  Future<bool> addHifzRecord({
+    required String studentId,
+    required DateTime date,
+    required HifzKind kind,
+    required int surah,
+    required int fromAyah,
+    required int toAyah,
+    required HifzGrade grade,
+    int mistakes = 0,
+    String note = '',
+  }) {
+    if (isDemo) {
+      hifzRecords.add(HifzRecord(
+        id: 'hz${DateTime.now().microsecondsSinceEpoch}',
+        studentId: studentId,
+        date: date,
+        kind: kind,
+        surah: surah,
+        fromAyah: fromAyah,
+        toAyah: toAyah,
+        grade: grade,
+        mistakes: mistakes,
+        note: note,
+        recordedById: currentUser?.id,
+      ));
+    }
+    return _save((b) => b.addHifzRecord(
+        studentId, date, kind, surah, fromAyah, toAyah, grade, mistakes, note));
+  }
+
+  Future<bool> deleteHifzRecord(HifzRecord r) {
+    if (isDemo) hifzRecords.remove(r);
+    return _save((b) => b.deleteHifzRecord(r.id));
   }
 
   // ---------- classes, quizzes, lessons ----------

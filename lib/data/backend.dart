@@ -79,9 +79,10 @@ class Backend {
       client.from('admission_requests').select(),
       client.from('attendance').select(),
       client.from('allowed_people').select().order('created_at'),
+      _hifzRows(),
     ]);
     final [profiles, batches, members, sessions, homework, submissions, quizzes, attempts,
-        announcements, messages, payments, admissions, attendance, allowed] = results;
+        announcements, messages, payments, admissions, attendance, allowed, hifz] = results;
 
     final batchList = [
       for (final b in batches)
@@ -221,7 +222,33 @@ class Backend {
             role: UserRole.values.byName(a['role'] as String),
           ),
       ],
+      hifzRecords: [
+        for (final r in hifz)
+          HifzRecord(
+            id: r['id'] as String,
+            studentId: r['student_id'] as String,
+            date: DateTime.parse(r['recorded_on'] as String),
+            kind: HifzKind.values.byName(r['kind'] as String),
+            surah: r['surah'] as int,
+            fromAyah: r['from_ayah'] as int,
+            toAyah: r['to_ayah'] as int,
+            grade: HifzGrade.values.byName(r['grade'] as String),
+            mistakes: r['mistakes'] as int? ?? 0,
+            note: r['note'] as String? ?? '',
+            recordedById: r['recorded_by'] as String?,
+          ),
+      ],
     );
+  }
+
+  /// Hifz records, or none if the hifz table has not been created yet, so
+  /// the rest of the app keeps working on an older database.
+  Future<List<Map<String, dynamic>>> _hifzRows() async {
+    try {
+      return await client.from('hifz_records').select().order('recorded_on');
+    } on PostgrestException {
+      return const [];
+    }
   }
 
   Quiz _quiz(Map<String, dynamic> q) {
@@ -348,6 +375,24 @@ class Backend {
   Future<void> setBatchTeacher(String batchId, String? teacherId) =>
       client.from('batches').update({'teacher_id': teacherId}).eq('id', batchId);
 
+  // ---------- hifz ----------
+
+  Future<void> addHifzRecord(String studentId, DateTime date, HifzKind kind, int surah,
+          int fromAyah, int toAyah, HifzGrade grade, int mistakes, String note) =>
+      client.from('hifz_records').insert({
+        'student_id': studentId,
+        'recorded_on': '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+        'kind': kind.name,
+        'surah': surah,
+        'from_ayah': fromAyah,
+        'to_ayah': toAyah,
+        'grade': grade.name,
+        'mistakes': mistakes,
+        'note': note,
+      });
+
+  Future<void> deleteHifzRecord(String id) => client.from('hifz_records').delete().eq('id', id);
+
   // ---------- classes, quizzes, lessons ----------
 
   Future<void> addClassSession(String batchId, String title, DateTime start, int minutes, String url) =>
@@ -424,6 +469,7 @@ class Snapshot {
     required this.admissions,
     required this.attendance,
     required this.allowedPeople,
+    this.hifzRecords = const [],
   });
 
   final List<AppUser> users;
@@ -439,4 +485,5 @@ class Snapshot {
   final List<AdmissionRequest> admissions;
   final Map<String, Set<String>> attendance;
   final List<AllowedPerson> allowedPeople;
+  final List<HifzRecord> hifzRecords;
 }
