@@ -303,15 +303,16 @@ class _LessonRow extends StatelessWidget {
   final Lesson lesson;
 
   Future<void> _upload(BuildContext context, {required bool isRecording}) async {
-    final result = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: isRecording ? ['mp4', 'webm', 'mov', 'm4a', 'mp3'] : ['pdf'],
-      withData: true,
     );
-    final file = result?.files.single;
-    if (file == null || file.bytes == null || !context.mounted) return;
+    if (picked.isEmpty || !context.mounted) return;
+    final file = picked.single;
+    final bytes = await file.readAsBytes();
+    if (!context.mounted) return;
     final ok = await AppScope.of(context)
-        .uploadLessonFile(lesson, isRecording: isRecording, fileName: file.name, bytes: file.bytes!);
+        .uploadLessonFile(lesson, isRecording: isRecording, fileName: file.name, bytes: bytes);
     if (ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('আপলোড হয়েছে')));
     }
