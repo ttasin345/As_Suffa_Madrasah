@@ -339,17 +339,30 @@ class Backend {
           {'session_id': sessionId, 'student_id': studentId, 'present': present},
           onConflict: 'session_id,student_id');
 
+  /// One request for the whole class: student id -> present.
+  Future<void> saveAttendance(String sessionId, Map<String, bool> present) =>
+      client.from('attendance').upsert([
+        for (final e in present.entries)
+          {'session_id': sessionId, 'student_id': e.key, 'present': e.value},
+      ], onConflict: 'session_id,student_id');
+
   Future<void> updateMeetingLink(String sessionId, String url) =>
       client.from('class_sessions').update({'meeting_url': url}).eq('id', sessionId);
 
-  Future<void> addHomework(String batchId, String title, String instructions, HomeworkKind kind, DateTime due) =>
+  Future<void> addHomework(String batchId, String title, String instructions, HomeworkKind kind,
+          DateTime due, int maxMarks) =>
       client.from('homework').insert({
         'batch_id': batchId,
         'title': title,
         'instructions': instructions,
         'kind': kind.name,
         'due_at': due.toUtc().toIso8601String(),
+        'max_marks': maxMarks,
       });
+
+  Future<void> deleteHomework(String id) => client.from('homework').delete().eq('id', id);
+
+  Future<void> deleteQuiz(String id) => client.from('quizzes').delete().eq('id', id);
 
   Future<void> postAnnouncement(String? batchId, String title, String body) =>
       client.from('announcements').insert({

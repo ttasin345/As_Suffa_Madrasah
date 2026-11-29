@@ -32,7 +32,9 @@ class StudentWorkTab extends StatelessWidget {
                 title: Text(h.title),
                 subtitle: Text('শেষ সময়: ${bnDateTime(h.due)}'),
                 trailing: sub == null
-                    ? const StatusChip('জমা বাকি', color: Colors.orange)
+                    ? h.due.isBefore(DateTime.now())
+                        ? const StatusChip('সময় শেষ', color: Colors.red)
+                        : const StatusChip('জমা বাকি', color: Colors.orange)
                     : sub.isGraded
                         ? StatusChip('নম্বর ${bn(sub.marks!)}/${bn(h.maxMarks)}')
                         : const StatusChip('জমা হয়েছে', color: Colors.blueGrey),
@@ -55,7 +57,7 @@ class StudentWorkTab extends StatelessWidget {
                 subtitle: Text('${bn(q.questions.length)}টি প্রশ্ন'),
                 trailing: attempt == null
                     ? const StatusChip('শুরু করুন', color: Colors.orange)
-                    : StatusChip('${bn(attempt.score)}/${bn(attempt.total)}'),
+                    : StatusChip('নম্বর ${bn(attempt.score)}/${bn(attempt.total)}'),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => QuizScreen(quiz: q),
                 )),
@@ -100,7 +102,13 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
         children: [
           Text(h.instructions, style: Theme.of(context).textTheme.bodyLarge),
           const SizedBox(height: 8),
-          Text('শেষ সময়: ${bnDateTime(h.due)}'),
+          Text('শেষ সময়: ${bnDateTime(h.due)} • পূর্ণ নম্বর ${bn(h.maxMarks)}'),
+          if (sub == null && h.due.isBefore(DateTime.now()))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('জমার সময় শেষ হয়ে গেছে। এখন জমা দিলে উস্তাদ "দেরিতে জমা" দেখবেন।',
+                  style: TextStyle(color: Colors.red.shade700)),
+            ),
           const SizedBox(height: 24),
           if (sub != null) ...[
             Card(
@@ -113,39 +121,44 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text('চাইলে আবার জমা দিতে পারেন:'),
-            const SizedBox(height: 8),
           ],
-          if (isRecitation) ...[
-            RecitationRecorder(onRecorded: (bytes) => setState(() => _recording = bytes)),
-          ] else
-            TextField(
-              controller: _answer,
-              maxLines: 6,
-              decoration: const InputDecoration(labelText: 'আপনার উত্তর', border: OutlineInputBorder()),
+          // Marked work is final: the database only takes a new answer before marking.
+          if (sub == null || !sub.isGraded) ...[
+            if (sub != null) ...[
+              const Text('উস্তাদ দেখার আগে চাইলে আবার জমা দিতে পারেন:'),
+              const SizedBox(height: 8),
+            ],
+            if (isRecitation) ...[
+              RecitationRecorder(onRecorded: (bytes) => setState(() => _recording = bytes)),
+            ] else
+              TextField(
+                controller: _answer,
+                maxLines: 6,
+                decoration: const InputDecoration(labelText: 'আপনার উত্তর', border: OutlineInputBorder()),
+              ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: state.loading
+                  ? null
+                  : () async {
+                final answer = _answer.text.trim();
+                if (isRecitation ? _recording == null : answer.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(isRecitation ? 'আগে রেকর্ড করুন' : 'উত্তর লিখুন'),
+                  ));
+                  return;
+                }
+                final ok = isRecitation
+                    ? await state.submitRecitation(h.id, _recording!)
+                    : await state.submitHomework(h.id, answer);
+                if (!ok || !context.mounted) return;
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(const SnackBar(content: Text('জমা হয়েছে, জাযাকাল্লাহ')));
+              },
+              child: const Text('জমা দিন'),
             ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: state.loading
-                ? null
-                : () async {
-              final answer = _answer.text.trim();
-              if (isRecitation ? _recording == null : answer.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text(isRecitation ? 'আগে রেকর্ড করুন' : 'উত্তর লিখুন'),
-                ));
-                return;
-              }
-              final ok = isRecitation
-                  ? await state.submitRecitation(h.id, _recording!)
-                  : await state.submitHomework(h.id, answer);
-              if (!ok || !context.mounted) return;
-              Navigator.of(context).pop();
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(const SnackBar(content: Text('জমা হয়েছে, জাযাকাল্লাহ')));
-            },
-            child: const Text('জমা দিন'),
-          ),
+          ],
         ],
       ),
     );
@@ -163,10 +176,34 @@ class QuizScreen extends StatefulWidget {
 class _QuizScreenState extends State<QuizScreen> {
   final Map<int, int> _answers = {};
   int? _score;
+  bool _submitting = false;
 
   @override
   Widget build(BuildContext context) {
     final q = widget.quiz;
+    final state = AppScope.of(context);
+    final done = state.attemptOf(q.id, state.currentUser!.id);
+    if (_score == null && !_submitting && done != null) {
+      // One attempt per quiz: show the result instead of letting it be taken again.
+      return Scaffold(
+        appBar: AppBar(title: Text(q.title)),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.verified_outlined),
+                title: Text('আপনার নম্বর: ${bn(done.score)}/${bn(done.total)}'),
+                subtitle: const Text('আপনি এই কুইজটি দিয়েছেন। প্রতিটি কুইজ একবারই দেওয়া যায়।'),
+              ),
+            ),
+            const SectionTitle('প্রশ্নগুলো'),
+            for (var i = 0; i < q.questions.length; i++)
+              ListTile(title: Text('${bn(i + 1)}. ${q.questions[i].question}')),
+          ],
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(q.title)),
       body: ListView(
@@ -215,13 +252,18 @@ class _QuizScreenState extends State<QuizScreen> {
             )
           else
             FilledButton(
-              onPressed: _answers.length < q.questions.length
+              onPressed: _submitting || _answers.length < q.questions.length
                   ? null
                   : () async {
+                      setState(() => _submitting = true);
                       final score = await AppScope.of(context).submitQuiz(
                           q, [for (var i = 0; i < q.questions.length; i++) _answers[i]!]);
-                      if (score == null || !context.mounted) return;
-                      setState(() => _score = score);
+                      if (!context.mounted) return;
+                      setState(() {
+                        _submitting = false;
+                        _score = score;
+                      });
+                      if (score == null) return;
                       final total = q.questions.length;
                       await showCelebration(context,
                           emoji: score == total ? '🎯' : score * 2 >= total ? '🌟' : '💪',

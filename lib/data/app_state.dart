@@ -244,13 +244,38 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       .where((u) => u.role == UserRole.student && u.batchIds.contains(batchId))
       .toList();
 
-  List<ClassSession> upcomingSessionsFor(AppUser user) {
-    final now = DateTime.now().subtract(const Duration(hours: 1));
+  /// Classes that have not ended yet (including one that is on now), soonest first.
+  List<ClassSession> upcomingSessionsFor(AppUser user, {DateTime? now}) {
+    final t = now ?? DateTime.now();
     final list = sessions
-        .where((s) => user.batchIds.contains(s.batchId) && s.start.isAfter(now))
+        .where((s) => user.batchIds.contains(s.batchId) && s.start.add(s.duration).isAfter(t))
         .toList()
       ..sort((a, b) => a.start.compareTo(b.start));
     return list;
+  }
+
+  /// Classes that ended in the last [days] days, newest first, so the teacher
+  /// can still take or correct attendance after the class.
+  List<ClassSession> recentSessionsFor(AppUser user, {int days = 14, DateTime? now}) {
+    final t = now ?? DateTime.now();
+    final from = t.subtract(Duration(days: days));
+    final list = sessions
+        .where((s) =>
+            user.batchIds.contains(s.batchId) &&
+            !s.start.add(s.duration).isAfter(t) &&
+            s.start.isAfter(from))
+        .toList()
+      ..sort((a, b) => b.start.compareTo(a.start));
+    return list;
+  }
+
+  /// True once attendance has been saved for at least one student of the class.
+  bool attendanceTaken(String sessionId) => attendance.containsKey(sessionId);
+
+  /// How many of the batch's current students were marked present.
+  int presentCount(ClassSession s) {
+    final marked = attendance[s.id] ?? const <String>{};
+    return studentsIn(s.batchId).where((st) => marked.contains(st.id)).length;
   }
 
   List<Homework> homeworkFor(AppUser user) =>
@@ -294,17 +319,48 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return users.where((u) => ids.contains(u.id)).toList();
   }
 
-  /// Everyone who has written to or been written to by [user].
+  /// Everyone [user] can write to, with the people they talked to most
+  /// recently first, then the rest by name.
+  ///
+  /// This follows the database rule `can_message`: students write to their
+  /// teachers and the office, teachers to the students of their batches and the
+  /// office, and the office to everyone.
   List<AppUser> contactsOf(AppUser user) {
     final ids = <String>{};
+    final last = <String, DateTime>{};
     for (final m in messages) {
-      if (m.fromId == user.id) ids.add(m.toId);
-      if (m.toId == user.id) ids.add(m.fromId);
+      final other = m.fromId == user.id
+          ? m.toId
+          : m.toId == user.id
+              ? m.fromId
+              : null;
+      if (other == null) continue;
+      ids.add(other);
+      final seen = last[other];
+      if (seen == null || m.sentAt.isAfter(seen)) last[other] = m.sentAt;
     }
-    if (user.role == UserRole.student) {
-      ids.addAll(teachersOf(user).map((t) => t.id));
+    switch (user.role) {
+      case UserRole.student:
+        ids.addAll(teachersOf(user).map((t) => t.id));
+        ids.addAll(usersWithRole(UserRole.admin).map((a) => a.id));
+      case UserRole.teacher:
+        for (final b in batchesFor(user)) {
+          ids.addAll(studentsIn(b.id).map((s) => s.id));
+        }
+        ids.addAll(usersWithRole(UserRole.admin).map((a) => a.id));
+      case UserRole.admin:
+        ids.addAll(users.map((u) => u.id));
     }
-    return users.where((u) => ids.contains(u.id)).toList();
+    ids.remove(user.id);
+    final list = users.where((u) => ids.contains(u.id)).toList();
+    list.sort((a, b) {
+      final la = last[a.id], lb = last[b.id];
+      if (la != null && lb != null) return lb.compareTo(la);
+      if (la != null) return -1;
+      if (lb != null) return 1;
+      return a.name.compareTo(b.name);
+    });
+    return list;
   }
 
   /// A link to open a lesson recording or PDF stored in Cloudflare R2.
@@ -423,6 +479,21 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return _save((b) => b.setAttendance(sessionId, studentId, present));
   }
 
+  /// Saves attendance for the whole class at once: [presentIds] present,
+  /// everyone else in [studentIds] absent.
+  Future<bool> saveAttendance(String sessionId, List<String> studentIds, Set<String> presentIds) {
+    if (studentIds.isEmpty) return Future.value(true);
+    if (isDemo) {
+      attendance[sessionId] = {
+        for (final id in studentIds)
+          if (presentIds.contains(id)) id,
+      };
+    }
+    return _save((b) => b.saveAttendance(sessionId, {
+          for (final id in studentIds) id: presentIds.contains(id),
+        }));
+  }
+
   Future<bool> updateMeetingLink(ClassSession session, String url) {
     if (isDemo) session.meetingUrl = url;
     return _save((b) => b.updateMeetingLink(session.id, url));
@@ -434,24 +505,53 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     required String instructions,
     required HomeworkKind kind,
     required DateTime due,
+    int maxMarks = 10,
   }) {
     if (isDemo) {
       homework.add(Homework(
-        id: 'h${homework.length + 1}',
+        id: 'h${homework.length + 1}-${DateTime.now().microsecondsSinceEpoch}',
         batchId: batchId,
         title: title,
         instructions: instructions,
         kind: kind,
         due: due,
+        maxMarks: maxMarks,
       ));
     }
-    return _save((b) => b.addHomework(batchId, title, instructions, kind, due));
+    return _save((b) => b.addHomework(batchId, title, instructions, kind, due, maxMarks));
+  }
+
+  /// Removes a homework and everything students handed in for it.
+  Future<bool> deleteHomework(Homework h) {
+    if (isDemo) {
+      homework.remove(h);
+      submissions.removeWhere((s) => s.homeworkId == h.id);
+    }
+    return _save((b) => b.deleteHomework(h.id));
+  }
+
+  /// Removes a quiz and its results.
+  Future<bool> deleteQuiz(Quiz q) {
+    if (isDemo) {
+      quizzes.remove(q);
+      quizAttempts.removeWhere((a) => a.quizId == q.id);
+    }
+    return _save((b) => b.deleteQuiz(q.id));
+  }
+
+  /// Posts one notice to each of [batchIds]; a null id means everyone (the
+  /// office only). Stops at the first failure.
+  Future<bool> postNotice(List<String?> batchIds, String title, String body) async {
+    for (final id in batchIds) {
+      if (!await postAnnouncement(id, title, body)) return false;
+    }
+    return true;
   }
 
   Future<bool> postAnnouncement(String? batchId, String title, String body) {
     if (isDemo) {
       announcements.add(Announcement(
-        id: 'an${announcements.length + 1}',
+        id: 'an${announcements.length + 1}-${DateTime.now().microsecondsSinceEpoch}',
         batchId: batchId,
         title: title,
         body: body,
