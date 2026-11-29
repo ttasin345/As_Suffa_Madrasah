@@ -34,19 +34,31 @@ class Config {
   // Leave them empty and the app simply runs without phone notifications.
 
   /// "Web API key" (starts with AIza).
-  static const firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY', defaultValue: '');
+  static const firebaseApiKey = String.fromEnvironment(
+    'FIREBASE_API_KEY',
+    defaultValue: 'AIzaSyCcyf3kQhFw4nlAbVJFsp81XjSQEU8BqtY',
+  );
 
   /// "Project ID", e.g. as-suffah-12345.
-  static const firebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID', defaultValue: '');
+  static const firebaseProjectId = String.fromEnvironment(
+    'FIREBASE_PROJECT_ID',
+    defaultValue: 'as-suffa-academy',
+  );
 
   /// "Project number" (Sender ID), digits only.
-  static const firebaseSenderId = String.fromEnvironment('FIREBASE_SENDER_ID', defaultValue: '');
+  static const firebaseSenderId = String.fromEnvironment(
+    'FIREBASE_SENDER_ID',
+    defaultValue: '160332208651',
+  );
 
   /// "App ID" of the Android app com.assuffah.assuffah_lms, like 1:1234:android:abcd.
   static const firebaseAppId = String.fromEnvironment('FIREBASE_APP_ID', defaultValue: '');
 
   /// "App ID" of the student-only app com.assuffah.assuffah_lms.student.
-  static const firebaseStudentAppId = String.fromEnvironment('FIREBASE_STUDENT_APP_ID', defaultValue: '');
+  static const firebaseStudentAppId = String.fromEnvironment(
+    'FIREBASE_STUDENT_APP_ID',
+    defaultValue: '1:160332208651:android:c64424f6b4e0fb1087050e',
+  );
 
   /// Null until Firebase is set up for the app being built.
   static FirebaseOptions? get firebaseOptions {
