@@ -8,6 +8,7 @@ It is built with Flutter, so the same code runs on Android, iPhone, Windows, Mac
 **Everyone**
 - Live updates: new messages, notices, marks and hifz records appear on their own, with a pop-up note when something new arrives. Pull down on any page to refresh.
 - A notification bell with an unread count, and unread badges on the Messages tab and on each conversation.
+- Phone notifications on Android, even when the app is closed: notices, messages, homework, quizzes, new classes, marks, fee updates, hifz records, and a reminder 15 minutes before each class. Teachers hear about new submissions, and the office about admissions and fee payments. Needs the free Firebase setup in [SETUP.md](SETUP.md), step 9.
 - Class countdowns ("১২ মিনিট পর") and a red "এখন চলছে" (live now) label, plus a banner on the student's home page while their class is on.
 
 **Students**
@@ -43,13 +44,15 @@ The app saves its data in **Supabase**, and its files (recordings, PDF notes) in
 - `supabase/migrations/0001_init.sql`: tables and access rules. Students see only their own batches, marks and fees, and they can't read quiz answers or mark their own work.
 - `supabase/migrations/0003_hifz.sql`: the hifz record table. Teachers write records for students in their batches, and students can only read their own.
 - `supabase/migrations/0004_live.sql`: switches on live updates for the app's tables, and adds the weekly hifz leaderboard.
+- `supabase/migrations/0005_push.sql`: decides who gets a phone notification for what, queues it, and sends class reminders every 5 minutes.
 - `supabase/seed.sql`: the two courses from the website, and the first office account.
 - `supabase/functions/files`: hands out short-lived upload and download links for R2.
+- `supabase/functions/push`: sends the queued phone notifications through Firebase Cloud Messaging.
 - `supabase/tests`: checks the access rules on a local Postgres.
 
 ## Not done yet
 
-- Phone notifications when the app is closed (live updates work while it is open).
+- Phone notifications on iPhone and in the browser (Android only for now).
 - Very large class videos: they are uploaded in one piece, so a long video can fail on a slow connection.
 - Certificates, forums, payments inside the app, and a parent view.
 
