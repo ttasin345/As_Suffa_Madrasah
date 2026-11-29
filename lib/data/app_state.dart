@@ -605,6 +605,54 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return _save((b) => b.removeAllowedPerson(p.phone));
   }
 
+  /// Puts a student in a batch: an existing student joins straight away; a new
+  /// number may sign in and joins [batchId] at the first sign-in.
+  Future<bool> addStudent({required String name, required String phone, required String batchId}) async {
+    final number = normalizePhone(phone);
+    final existing = users.where((u) => normalizePhone(u.phone) == number).toList();
+    if (existing.isNotEmpty && existing.first.role != UserRole.student) {
+      error = 'এই নম্বরটি একজন ${existing.first.role == UserRole.teacher ? 'শিক্ষকের' : 'অফিস সদস্যের'}। অন্য নম্বর দিন।';
+      notifyListeners();
+      return false;
+    }
+    if (existing.isNotEmpty) return addToBatch(existing.first, batchId);
+    if (isDemo) {
+      users.add(AppUser(
+        id: 's${users.length + 1}-${DateTime.now().microsecondsSinceEpoch}',
+        name: name,
+        phone: phone,
+        role: UserRole.student,
+        batchIds: [batchId],
+      ));
+    }
+    return _save((b) => b.allowStudent(number, name, batchId));
+  }
+
+  Future<bool> addToBatch(AppUser student, String batchId) {
+    if (isDemo) _demoSetBatches(student, {...student.batchIds, batchId}.toList());
+    return _save((b) => b.addToBatch(student.id, batchId));
+  }
+
+  Future<bool> removeFromBatch(AppUser student, String batchId) {
+    if (isDemo) _demoSetBatches(student, student.batchIds.where((id) => id != batchId).toList());
+    return _save((b) => b.removeFromBatch(student.id, batchId));
+  }
+
+  /// Moves a student from one batch to another, joining the new one first so
+  /// they are never left without a batch if the second step fails.
+  Future<bool> moveStudent(AppUser student, String fromBatchId, String toBatchId) async {
+    if (fromBatchId == toBatchId) return true;
+    if (!await addToBatch(student, toBatchId)) return false;
+    return removeFromBatch(userById(student.id), fromBatchId);
+  }
+
+  void _demoSetBatches(AppUser u, List<String> batchIds) {
+    final i = users.indexWhere((x) => x.id == u.id);
+    if (i < 0) return;
+    users[i] = AppUser(id: u.id, name: u.name, phone: u.phone, role: u.role, batchIds: batchIds);
+    if (currentUser?.id == u.id) currentUser = users[i];
+  }
+
   Future<bool> createBatch(String name, String courseId, BatchGender gender, String? teacherId) {
     if (isDemo) {
       final id = 'b${batches.length + 1}';

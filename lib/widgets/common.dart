@@ -58,6 +58,9 @@ String bnDate(DateTime t) {
 
 String bnDateTime(DateTime t) => '${bnDate(t)}, ${bnTime(t)}';
 
+/// "নভেম্বর ২০২৬": how a month's fee is named, so payments and dues match.
+String bnMonthYear(DateTime t) => '${_bnMonths[t.month - 1]} ${bn(t.year)}';
+
 String roleLabel(UserRole r) => switch (r) {
       UserRole.student => 'শিক্ষার্থী',
       UserRole.teacher => 'শিক্ষক',

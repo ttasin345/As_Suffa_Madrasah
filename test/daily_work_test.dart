@@ -297,7 +297,7 @@ void main() {
 
     state.signInAs(state.userById('ad1'));
     await tester.pumpAndSettle();
-    for (final tab in ['ফি', 'ব্যাচ', 'শিক্ষক', 'বার্তা', 'ভর্তি']) {
+    for (final tab in ['শিক্ষার্থী', 'ব্যাচ', 'ফি', 'বার্তা', 'হোম']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
     }

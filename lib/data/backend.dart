@@ -87,7 +87,7 @@ class Backend {
       client.from('quiz_attempts').select(),
       client.from('announcements').select('*, author:profiles(name)'),
       client.from('messages').select(),
-      client.from('fee_payments').select(),
+      client.from('fee_payments').select().order('created_at'),
       client.from('admission_requests').select(),
       client.from('attendance').select(),
       client.from('allowed_people').select().order('created_at'),
@@ -232,6 +232,7 @@ class Backend {
             phone: a['phone'] as String,
             name: a['name'] as String,
             role: UserRole.values.byName(a['role'] as String),
+            batchId: a['batch_id'] as String?,
           ),
       ],
       hifzRecords: [
@@ -385,6 +386,18 @@ class Backend {
 
   Future<void> addAllowedPerson(String phone, String name, UserRole role) =>
       client.from('allowed_people').upsert({'phone': phone, 'name': name, 'role': role.name});
+
+  /// Lets a new student sign in; they join [batchId] at their first sign-in.
+  Future<void> allowStudent(String phone, String name, String batchId) => client
+      .from('allowed_people')
+      .upsert({'phone': phone, 'name': name, 'role': 'student', 'batch_id': batchId});
+
+  Future<void> addToBatch(String studentId, String batchId) => client
+      .from('batch_members')
+      .upsert({'batch_id': batchId, 'student_id': studentId}, onConflict: 'batch_id,student_id');
+
+  Future<void> removeFromBatch(String studentId, String batchId) =>
+      client.from('batch_members').delete().eq('batch_id', batchId).eq('student_id', studentId);
 
   Future<void> removeAllowedPerson(String phone) =>
       client.from('allowed_people').delete().eq('phone', phone);

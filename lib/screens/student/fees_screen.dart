@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/reports.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
 
@@ -13,14 +14,35 @@ class FeesScreen extends StatefulWidget {
 }
 
 class _FeesScreenState extends State<FeesScreen> {
-  final _month = TextEditingController();
+  final _months = [...feeMonthChoices(DateTime.now()), admissionFeeLabel];
+  late String _month = bnMonthYear(DateTime.now());
   final _amount = TextEditingController();
+  bool _prefilled = false;
+
+  /// Fills in the fee for the chosen month (the person can still change it).
+  void _suggestAmount() {
+    final state = AppScope.of(context);
+    final me = state.currentUser;
+    if (me == null) return;
+    final courses = {for (final b in state.batchesFor(me)) state.courseById(b.courseId)};
+    final fee = _month == admissionFeeLabel
+        ? courses.fold<int>(0, (sum, c) => sum + (c.admissionFee ?? 0))
+        : monthlyFeeOf(state, me);
+    _amount.text = fee > 0 ? '$fee' : '';
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_prefilled) return;
+    _prefilled = true;
+    _suggestAmount();
+  }
   final _txId = TextEditingController();
   PaymentMethod _method = PaymentMethod.bkash;
 
   @override
   void dispose() {
-    _month.dispose();
     _amount.dispose();
     _txId.dispose();
     super.dispose();
@@ -37,7 +59,8 @@ class _FeesScreenState extends State<FeesScreen> {
     final state = AppScope.of(context);
     final me = state.currentUser!;
     final history = state.paymentsOf(me.id);
-    final fees = state.batchesFor(me).map((b) => state.courseById(b.courseId)).where((c) => c.monthlyFee != null);
+    final fees = {for (final b in state.batchesFor(me)) state.courseById(b.courseId)}.where((c) => c.monthlyFee != null);
+    final thisMonth = monthDues(state, bnMonthYear(DateTime.now())).where((d) => d.student.id == me.id);
 
     return Scaffold(
       appBar: AppBar(title: const Text('ফি')),
@@ -52,6 +75,21 @@ class _FeesScreenState extends State<FeesScreen> {
                 subtitle: Text('ভর্তি ফি ${bn(c.admissionFee ?? 0)} টাকা, মাসিক ফি ${bn(c.monthlyFee!)} টাকা'),
               ),
             ),
+          if (thisMonth.isNotEmpty)
+            Card(
+              margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              color: thisMonth.first.status == DueStatus.paid ? Colors.green.shade50 : Colors.orange.shade50,
+              child: ListTile(
+                leading: Icon(thisMonth.first.status == DueStatus.paid ? Icons.check_circle_outline : Icons.info_outline),
+                title: Text(switch (thisMonth.first.status) {
+                  DueStatus.paid => 'এই মাসের ফি পরিশোধ হয়েছে, জাযাকাল্লাহ',
+                  DueStatus.waiting => 'এই মাসের ফি জমা দিয়েছেন, অফিস যাচাই করছে',
+                  DueStatus.partly => 'এই মাসের ফি আংশিক জমা হয়েছে',
+                  DueStatus.unpaid => 'এই মাসের ফি এখনো বাকি',
+                }),
+                subtitle: Text('${bnMonthYear(DateTime.now())}: ${bn(thisMonth.first.expected)} টাকা'),
+              ),
+            ),
           const SectionTitle('পেমেন্টের তথ্য দিন'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -64,27 +102,42 @@ class _FeesScreenState extends State<FeesScreen> {
                 onSelectionChanged: (s) => setState(() => _method = s.first),
               ),
               const SizedBox(height: 12),
-              TextField(controller: _month, decoration: const InputDecoration(labelText: 'কোন মাসের ফি (যেমন: ডিসেম্বর ২০২৬)', border: OutlineInputBorder())),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _month,
+                decoration: const InputDecoration(labelText: 'কোন মাসের ফি', border: OutlineInputBorder()),
+                items: [for (final m in _months) DropdownMenuItem(value: m, child: Text(m))],
+                onChanged: (v) => setState(() {
+                  _month = v!;
+                  _suggestAmount();
+                }),
+              ),
               const SizedBox(height: 12),
-              TextField(controller: _amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'টাকার পরিমাণ', border: OutlineInputBorder())),
+              TextField(
+                controller: _amount,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'টাকার পরিমাণ', border: OutlineInputBorder()),
+              ),
               const SizedBox(height: 12),
               TextField(controller: _txId, decoration: const InputDecoration(labelText: 'ট্রানজেকশন আইডি (TrxID)', border: OutlineInputBorder())),
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: () {
-                    final amount = int.tryParse(_amount.text.trim());
-                    if (_month.text.trim().isEmpty || amount == null || _txId.text.trim().isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('সব ঘর পূরণ করুন')));
-                      return;
-                    }
-                    state.reportPayment(month: _month.text.trim(), amount: amount, method: _method, transactionId: _txId.text.trim());
-                    _month.clear();
-                    _amount.clear();
-                    _txId.clear();
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('পাঠানো হয়েছে। অফিস যাচাই করে নিশ্চিত করবে।')));
-                  },
+                  onPressed: state.loading
+                      ? null
+                      : () async {
+                          final amount = int.tryParse(_amount.text.trim());
+                          if (amount == null || amount <= 0 || _txId.text.trim().isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('টাকার পরিমাণ ও ট্রানজেকশন আইডি দিন')));
+                            return;
+                          }
+                          final ok = await state.reportPayment(
+                              month: _month, amount: amount, method: _method, transactionId: _txId.text.trim());
+                          if (!ok || !context.mounted) return;
+                          _txId.clear();
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('পাঠানো হয়েছে। অফিস যাচাই করে নিশ্চিত করবে।')));
+                        },
                   child: const Text('জমা দিন'),
                 ),
               ),

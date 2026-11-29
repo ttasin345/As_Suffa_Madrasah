@@ -276,11 +276,14 @@ class AdmissionRequest {
 /// A phone number the office has allowed to sign in (teachers, the office,
 /// and approved students who have not signed in yet).
 class AllowedPerson {
-  const AllowedPerson({required this.phone, required this.name, required this.role});
+  const AllowedPerson({required this.phone, required this.name, required this.role, this.batchId});
 
   final String phone;
   final String name;
   final UserRole role;
+
+  /// For a student: the batch they join when they first sign in.
+  final String? batchId;
 }
 
 /// Hifz (memorisation) work: a new portion, recent revision, or old revision.
