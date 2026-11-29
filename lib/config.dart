@@ -11,6 +11,10 @@ import 'package:flutter/services.dart' show appFlavor;
 /// The publishable (anon) key is safe to put in the app: the database access rules decide
 /// what each signed-in person can see.
 class Config {
+  /// True in the students' app (built with `--flavor student`). It only lets students
+  /// sign in and leaves out the teacher and office screens.
+  static bool get studentApp => appFlavor == 'student';
+
   static const supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
     defaultValue: 'https://ftywzpjdhhmupkgcyrap.supabase.co',
@@ -46,7 +50,7 @@ class Config {
 
   /// Null until Firebase is set up for the app being built.
   static FirebaseOptions? get firebaseOptions {
-    final appId = appFlavor == 'student' ? firebaseStudentAppId : firebaseAppId;
+    final appId = studentApp ? firebaseStudentAppId : firebaseAppId;
     if (firebaseApiKey.isEmpty || firebaseProjectId.isEmpty || firebaseSenderId.isEmpty || appId.isEmpty) {
       return null;
     }

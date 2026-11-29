@@ -18,11 +18,17 @@ import 'sample_data.dart';
 /// With a backend, every action is saved to Supabase and the data is then
 /// reloaded, so the screens always show what the server has.
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
-  AppState({this.backend, SeenStore? seenStore}) : seenStore = seenStore ?? MemorySeenStore() {
+  AppState({this.backend, SeenStore? seenStore, bool? studentApp})
+      : seenStore = seenStore ?? MemorySeenStore(),
+        studentApp = studentApp ?? Config.studentApp {
     if (backend == null) SampleData.load(this);
   }
 
   final Backend? backend;
+
+  /// True in the students' app: only students can sign in, and there are no
+  /// teacher or office screens.
+  final bool studentApp;
 
   /// Remembers which notifications each person has already seen.
   final SeenStore seenStore;
@@ -181,8 +187,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
       return false;
     }
+    if (ok && studentApp && currentUser!.role != UserRole.student) {
+      await signOut();
+      error = staffInStudentApp;
+      notifyListeners();
+      return false;
+    }
     return ok;
   }
+
+  static const staffInStudentApp =
+      'এই অ্যাপটি শুধু শিক্ষার্থীদের জন্য। শিক্ষক ও অফিসের কাজের জন্য মূল আস-সুফফাহ অ্যাপটি ব্যবহার করুন।';
 
   Future<void> signOut() async {
     _stopLive();

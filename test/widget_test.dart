@@ -38,6 +38,41 @@ void main() {
     expect(find.text('ভর্তির আবেদন'), findsWidgets);
   });
 
+  testWidgets('student app offers only students and keeps staff out', (tester) async {
+    final state = AppState(studentApp: true);
+    await tester.pumpWidget(AssuffahApp(state: state));
+    expect(find.text('শিক্ষার্থীদের অ্যাপ'), findsOneWidget);
+    expect(find.text('শিক্ষক'), findsNothing);
+    expect(find.text('প্রশাসক'), findsNothing);
+
+    state.signInAs(state.userById('t1'));
+    await tester.pumpAndSettle();
+    expect(find.text('আমার ক্লাস'), findsNothing);
+    expect(find.text(AppState.staffInStudentApp), findsOneWidget);
+    await tester.tap(find.text('বের হোন'));
+    await tester.pumpAndSettle();
+    expect(state.currentUser, isNull);
+
+    state.signInAs(state.userById('s1'));
+    await tester.pumpAndSettle();
+    expect(find.text('আসন্ন ক্লাস'), findsOneWidget);
+  });
+
+  testWidgets('student opens their profile', (tester) async {
+    final state = AppState(studentApp: true);
+    await tester.pumpWidget(AssuffahApp(state: state));
+    state.signInAs(state.userById('s1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('আমার প্রোফাইল'));
+    await tester.pumpAndSettle();
+    expect(find.text('আমার ব্যাচ'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('বের হোন'), 200);
+    await tester.tap(find.text('বের হোন'));
+    await tester.pumpAndSettle();
+    expect(state.currentUser, isNull);
+    expect(find.text('কোড পাঠান').evaluate().isNotEmpty || find.text('প্রবেশ করুন').evaluate().isNotEmpty, isTrue);
+  });
+
   test('approving an admission creates a student in the batch', () {
     final state = AppState();
     final request = state.admissions.first;

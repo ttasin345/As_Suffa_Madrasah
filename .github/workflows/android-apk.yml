@@ -1,6 +1,7 @@
 # Builds an Android install file (APK) you can download and put on a phone.
 # Runs on every push to main, or by hand: GitHub > Actions > "Build Android app" > Run workflow.
-# The APK appears under the finished run, in "Artifacts".
+# Two APKs appear under the finished run, in "Artifacts": as-suffah-app (everyone)
+# and as-suffah-student-app (students only).
 name: Build Android app
 
 on:
@@ -26,9 +27,15 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release
+      - run: flutter build apk --release --flavor full
+      - run: flutter build apk --release --flavor student
       - uses: actions/upload-artifact@v4
         with:
           name: as-suffah-app
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/app-full-release.apk
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: as-suffah-student-app
+          path: build/app/outputs/flutter-apk/app-student-release.apk
           retention-days: 30
