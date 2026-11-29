@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/reports.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/recorder.dart';
@@ -8,6 +9,7 @@ import '../hifz_screens.dart';
 import '../manage_screens.dart';
 import '../messages_screen.dart';
 import '../notices_screen.dart';
+import '../student_detail_screen.dart';
 
 class TeacherHome extends StatefulWidget {
   const TeacherHome({super.key});
@@ -128,6 +130,8 @@ class _ClassesTab extends StatelessWidget {
             leading: const Icon(Icons.groups_outlined),
             title: Text(b.name),
             subtitle: Text('${genderLabel(b.gender)} • ${bn(state.studentsIn(b.id).length)} জন শিক্ষার্থী'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BatchRosterScreen(batch: b))),
           ),
         if (missing > 0)
           Card(
@@ -580,6 +584,40 @@ class _NewHomeworkScreenState extends State<NewHomeworkScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The students of one batch with how each is doing; tap one for the full picture.
+class BatchRosterScreen extends StatelessWidget {
+  const BatchRosterScreen({super.key, required this.batch});
+  final Batch batch;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final students = state.studentsIn(batch.id)..sort((a, b) => a.name.compareTo(b.name));
+    return Scaffold(
+      appBar: AppBar(title: Text(batch.name)),
+      body: students.isEmpty
+          ? const EmptyNote('এই ব্যাচে এখনো কোনো শিক্ষার্থী নেই')
+          : ListView(children: [
+              for (final st in students)
+                Builder(builder: (context) {
+                  final r = studentReport(state, st);
+                  return ListTile(
+                    leading: CircleAvatar(child: Text(st.name.isEmpty ? '?' : st.name.characters.first)),
+                    title: Text(st.name),
+                    subtitle: Text([
+                      r.attendancePercent == null ? 'হাজিরা হয়নি' : 'উপস্থিতি ${bn(r.attendancePercent!)}%',
+                      'কাজ জমা ${bn(r.homeworkHandedIn)}/${bn(r.homeworkSet)}',
+                    ].join(' • ')),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => StudentDetailScreen(studentId: st.id))),
+                  );
+                }),
+            ]),
     );
   }
 }

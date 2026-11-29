@@ -31,7 +31,7 @@ Each GitHub build makes both: `as-suffah-app` and `as-suffah-student-app` under 
 - Messages with their teachers and the office.
 - Badges (first sabaq, 7- and 30-day streaks, complete surahs, Amma para, full quiz marks and more), with a celebration when a new one is earned. Each batch also has a weekly hifz leaderboard.
 - Hifz: see how much of the Quran they have memorised, para by para, and the teacher's notes on each day's reading.
-- Fees: report a bKash / Nagad / Rocket payment with its TrxID and see whether it was confirmed.
+- Fees: report a bKash / Nagad / Rocket payment with its TrxID and see whether it was confirmed. The month is picked from a list and the amount is filled in from the course fee, and the page says whether this month's fee is paid.
 
 **Teachers**
 - Their batches and upcoming classes, where they can change the Zoom/Meet link and take attendance.
@@ -39,9 +39,13 @@ Each GitHub build makes both: `as-suffah-app` and `as-suffah-student-app` under 
 - Schedule classes (one-off or weekly), set homework (with its full marks and exact due time) and multiple-choice quizzes, listen to recitations, mark them and leave feedback. Late submissions are labelled. Homework and quizzes can be deleted.
 - Upload lesson recordings and PDF notes, and add lessons.
 - Post notices to one batch or all their batches, and message any student in their batches or the office.
+- Tap a batch to see its students with their attendance and homework, and tap a student for their full page (attendance %, homework and quiz marks, hifz) with a button to message them.
 - Hifz tracker: write each student's daily sabaq (new portion), sabqi and manzil (revision) by surah and ayah, with a grade, mistakes and a note. The app works out each student's progress (ayahs, paras and surahs memorised, this week's new ayahs, streak).
 
 **Admin (principal / office)**
+- A home page with what needs doing (admissions, payments to check, this month's unpaid fees, classes with no attendance) and today's classes.
+- A Students tab: search, filter by batch, and open any student's page. Add a student by hand (they join the batch at their first sign-in), add them to another batch, move them, or take them out of a batch.
+- Monthly fees: pick a month and see who has paid, who is waiting for checking, who paid part, and who hasn't paid, with the total collected.
 - Approve or reject admissions and place each new student in a batch (brothers' and sisters' batches are separate).
 - Confirm or reject reported fee payments.
 - See every student's hifz progress (from the book icon, or by tapping a student in a batch).

@@ -35,7 +35,8 @@ void main() {
 
     state.signInAs(state.userById('ad1'));
     await tester.pumpAndSettle();
-    expect(find.text('ভর্তির আবেদন'), findsWidgets);
+    expect(find.text('আজকের অবস্থা'), findsOneWidget);
+    expect(find.text('ভর্তির আবেদন: ১'), findsOneWidget);
   });
 
   testWidgets('student app offers only students and keeps staff out', (tester) async {
@@ -155,7 +156,9 @@ void main() {
 
     state.signInAs(state.userById('ad1'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('শিক্ষক'));
+    await tester.tap(find.byTooltip('আরও'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('শিক্ষক ও অফিস'));
     await tester.pumpAndSettle();
     expect(find.text('নতুন শিক্ষক (নমুনা)'), findsOneWidget);
   });
