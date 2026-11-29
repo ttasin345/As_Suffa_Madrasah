@@ -35,7 +35,7 @@ class AssuffahApp extends StatelessWidget {
     return AppScope(
       state: state,
       child: MaterialApp(
-        title: 'আস-সুফফাহ অনলাইন মাদ্রাসা',
+        title: state.studentApp ? 'আস-সুফফাহ শিক্ষার্থী' : 'আস-সুফফাহ অনলাইন মাদ্রাসা',
         debugShowCheckedModeBanner: false,
         scaffoldMessengerKey: _messenger,
         theme: ThemeData(
@@ -96,12 +96,40 @@ class _RoleRouter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = AppScope.of(context).currentUser;
+    final state = AppScope.of(context);
+    final user = state.currentUser;
     if (user == null) return const LoginScreen();
+    if (state.studentApp && user.role != UserRole.student) return const _StudentsOnly();
     return switch (user.role) {
       UserRole.student => const StudentHome(),
       UserRole.teacher => const TeacherHome(),
       UserRole.admin => const AdminHome(),
     };
+  }
+}
+
+/// Shown in the students' app if a teacher or office account is still signed in.
+class _StudentsOnly extends StatelessWidget {
+  const _StudentsOnly();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.school_outlined, size: 64, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(height: 16),
+              const Text(AppState.staffInStudentApp, textAlign: TextAlign.center),
+              const SizedBox(height: 24),
+              FilledButton(onPressed: state.signOut, child: const Text('বের হোন')),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }

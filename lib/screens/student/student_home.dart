@@ -6,7 +6,7 @@ import '../../widgets/live.dart';
 import '../achievements_screen.dart';
 import '../hifz_screens.dart';
 import '../messages_screen.dart';
-import 'fees_screen.dart';
+import 'profile_screen.dart';
 import 'student_work.dart';
 
 class StudentHome extends StatefulWidget {
@@ -37,18 +37,13 @@ class _StudentHomeState extends State<StudentHome> {
         title: Text(_titles[_tab]),
         actions: [
           const NotificationBell(),
-          IconButton(
-            tooltip: 'ফি',
-            icon: const Icon(Icons.payments_outlined),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const FeesScreen())),
-          ),
           if (!state.isDemo)
             IconButton(tooltip: 'নতুন তথ্য আনুন', icon: const Icon(Icons.refresh), onPressed: state.refresh),
           IconButton(
-            tooltip: 'বের হোন',
-            icon: const Icon(Icons.logout),
-            onPressed: state.signOut,
+            tooltip: 'আমার প্রোফাইল',
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const StudentProfileScreen())),
           ),
         ],
       ),

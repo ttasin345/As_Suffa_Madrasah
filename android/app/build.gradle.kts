@@ -29,6 +29,23 @@ android {
         versionName = flutter.versionName
     }
 
+    // Two apps from the same code:
+    //   full    - the main app for students, teachers and the office
+    //   student - the students' app: students only, no teacher or office screens
+    // Build with: flutter build apk --flavor full   (or --flavor student)
+    flavorDimensions += "app"
+    productFlavors {
+        create("full") {
+            dimension = "app"
+            manifestPlaceholders["appLabel"] = "আস-সুফফাহ"
+        }
+        create("student") {
+            dimension = "app"
+            applicationIdSuffix = ".student"
+            manifestPlaceholders["appLabel"] = "আস-সুফফাহ শিক্ষার্থী"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
