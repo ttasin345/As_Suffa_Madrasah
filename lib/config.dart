@@ -52,7 +52,10 @@ class Config {
   );
 
   /// "App ID" of the Android app com.assuffah.assuffah_lms, like 1:1234:android:abcd.
-  static const firebaseAppId = String.fromEnvironment('FIREBASE_APP_ID', defaultValue: '');
+  static const firebaseAppId = String.fromEnvironment(
+    'FIREBASE_APP_ID',
+    defaultValue: '1:160332208651:android:cfe8898dec8fec8a87050e',
+  );
 
   /// "App ID" of the student-only app com.assuffah.assuffah_lms.student.
   static const firebaseStudentAppId = String.fromEnvironment(
