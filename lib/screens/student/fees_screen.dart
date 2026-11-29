@@ -96,7 +96,7 @@ class _FeesScreenState extends State<FeesScreen> {
             child: Column(children: [
               SegmentedButton<PaymentMethod>(
                 segments: [
-                  for (final m in PaymentMethod.values) ButtonSegment(value: m, label: Text(methodLabel(m))),
+                  for (final m in mobilePaymentMethods) ButtonSegment(value: m, label: Text(methodLabel(m))),
                 ],
                 selected: {_method},
                 onSelectionChanged: (s) => setState(() => _method = s.first),

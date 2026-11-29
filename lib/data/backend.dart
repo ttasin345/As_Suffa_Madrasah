@@ -208,7 +208,8 @@ class Backend {
             studentId: p['student_id'] as String,
             month: p['month'] as String,
             amount: p['amount'] as int,
-            method: PaymentMethod.values.byName(p['method'] as String),
+            // An unknown method (from a newer app) is shown as cash rather than failing the whole load.
+            method: PaymentMethod.values.asNameMap()[p['method']] ?? PaymentMethod.cash,
             transactionId: p['transaction_id'] as String,
             status: PaymentStatus.values.byName(p['status'] as String),
           ),
@@ -371,6 +372,17 @@ class Backend {
         'title': title,
         'body': body,
         'author_id': userId,
+      });
+
+  /// The office takes a fee in cash: saved as already confirmed.
+  Future<void> recordCashPayment(String studentId, String month, int amount, String receipt) =>
+      client.from('fee_payments').insert({
+        'student_id': studentId,
+        'month': month,
+        'amount': amount,
+        'method': 'cash',
+        'transaction_id': receipt,
+        'status': 'confirmed',
       });
 
   Future<void> setPaymentStatus(String paymentId, PaymentStatus status) =>

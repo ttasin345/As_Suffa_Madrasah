@@ -157,6 +157,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (text.contains('duplicate key') && text.contains('transaction_id')) {
       return 'এই ট্রানজেকশন আইডি আগেই জমা হয়েছে';
     }
+    if (text.contains('quiz already taken')) return 'এই কুইজটি আগেই দিয়েছেন';
+    if (text.contains('fee_payments_method_check') || text.contains('row-level security policy for table "fee_payments"')) {
+      return 'ক্যাশ ফি রাখতে ডাটাবেস আপডেট (0006_office.sql) চালু করতে হবে';
+    }
     if (text.contains('Token has expired') || text.contains('invalid')) {
       return 'কোডটি সঠিক নয় বা মেয়াদ শেষ';
     }
@@ -563,6 +567,24 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   // ---------- admin actions ----------
+
+  /// The office records a fee paid in person. It is confirmed straight away
+  /// and gets a receipt number like CASH-1764422400000.
+  Future<bool> recordCashPayment(AppUser student, String month, int amount) {
+    final receipt = 'CASH-${DateTime.now().millisecondsSinceEpoch}';
+    if (isDemo) {
+      payments.add(FeePayment(
+        id: 'p${payments.length + 1}-$receipt',
+        studentId: student.id,
+        month: month,
+        amount: amount,
+        method: PaymentMethod.cash,
+        transactionId: receipt,
+        status: PaymentStatus.confirmed,
+      ));
+    }
+    return _save((b) => b.recordCashPayment(student.id, month, amount, receipt));
+  }
 
   Future<bool> setPaymentStatus(FeePayment p, PaymentStatus status) {
     if (isDemo) p.status = status;

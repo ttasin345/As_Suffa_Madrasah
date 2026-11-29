@@ -74,6 +74,7 @@ String methodLabel(PaymentMethod m) => switch (m) {
       PaymentMethod.bkash => 'বিকাশ',
       PaymentMethod.nagad => 'নগদ',
       PaymentMethod.rocket => 'রকেট',
+      PaymentMethod.cash => 'ক্যাশ (হাতে)',
     };
 
 String paymentStatusLabel(PaymentStatus s) => switch (s) {
