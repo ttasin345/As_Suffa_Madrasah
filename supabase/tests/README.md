@@ -6,6 +6,7 @@ Checks the access rules (who can see and change what) on a plain local Postgres.
 createdb lms_test
 psql -d lms_test -f supabase/tests/stub_auth.sql \
      -f supabase/migrations/0001_init.sql \
+     -f supabase/migrations/0003_hifz.sql \
      -f supabase/seed.sql \
      -f supabase/tests/rls_test.sql
 ```

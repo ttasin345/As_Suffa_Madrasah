@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../hifz_screens.dart';
 import '../messages_screen.dart';
 import 'fees_screen.dart';
 import 'student_work.dart';
@@ -86,6 +87,8 @@ class _HomeTab extends StatelessWidget {
           child: Text('আসসালামু আলাইকুম, ${me.name}',
               style: Theme.of(context).textTheme.titleLarge),
         ),
+        const SizedBox(height: 8),
+        HifzSummaryCard(student: me),
         const SectionTitle('আসন্ন ক্লাস'),
         if (classes.isEmpty) const EmptyNote('কোনো ক্লাস নির্ধারিত নেই'),
         for (final s in classes) ClassCard(session: s),

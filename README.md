@@ -14,6 +14,7 @@ It is built with Flutter, so the same code runs on Android, iPhone, Windows, Mac
 - Quizzes: multiple choice, marked straight away.
 - Results: homework marks with teacher comments, quiz scores, and attendance.
 - Messages with their teacher.
+- Hifz: see how much of the Quran they have memorised, para by para, and the teacher's notes on each day's reading.
 - Fees: report a bKash / Nagad / Rocket payment with its TrxID and see whether it was confirmed.
 
 **Teachers**
@@ -21,10 +22,12 @@ It is built with Flutter, so the same code runs on Android, iPhone, Windows, Mac
 - Schedule classes (one-off or weekly), set homework and multiple-choice quizzes, listen to recitations, mark them and leave feedback.
 - Upload lesson recordings and PDF notes, and add lessons.
 - Post notices to their batch, and message students.
+- Hifz tracker: write each student's daily sabaq (new portion), sabqi and manzil (revision) by surah and ayah, with a grade, mistakes and a note. The app works out each student's progress (ayahs, paras and surahs memorised, this week's new ayahs, streak).
 
 **Admin (principal / office)**
 - Approve or reject admissions and place each new student in a batch (brothers' and sisters' batches are separate).
 - Confirm or reject reported fee payments.
+- See every student's hifz progress (from the book icon, or by tapping a student in a batch).
 - Add teachers and office staff, create batches, assign teachers, and schedule classes.
 
 ## Online services
@@ -32,6 +35,7 @@ It is built with Flutter, so the same code runs on Android, iPhone, Windows, Mac
 The app saves its data in **Supabase**, and its files (recordings, PDF notes) in **Cloudflare R2**. Follow [SETUP.md](SETUP.md) to create both. Until then the app runs in demo mode with sample data.
 
 - `supabase/migrations/0001_init.sql`: tables and access rules. Students see only their own batches, marks and fees, and they can't read quiz answers or mark their own work.
+- `supabase/migrations/0003_hifz.sql`: the hifz record table. Teachers write records for students in their batches, and students can only read their own.
 - `supabase/seed.sql`: the two courses from the website, and the first office account.
 - `supabase/functions/files`: hands out short-lived upload and download links for R2.
 - `supabase/tests`: checks the access rules on a local Postgres.

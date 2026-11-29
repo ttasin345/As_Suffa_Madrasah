@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/recorder.dart';
+import '../hifz_screens.dart';
 import '../manage_screens.dart';
 import '../messages_screen.dart';
 
@@ -32,6 +33,12 @@ class _TeacherHomeState extends State<TeacherHome> {
       appBar: AppBar(
         title: Text(_titles[_tab]),
         actions: [
+          IconButton(
+            tooltip: 'হিফজের অগ্রগতি',
+            icon: const Icon(Icons.auto_stories_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const HifzStudentsScreen())),
+          ),
           if (!state.isDemo)
             IconButton(tooltip: 'নতুন তথ্য আনুন', icon: const Icon(Icons.refresh), onPressed: state.refresh),
           IconButton(tooltip: 'বের হোন', icon: const Icon(Icons.logout), onPressed: state.signOut),

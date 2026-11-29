@@ -1,5 +1,6 @@
 import '../models/models.dart';
 import 'app_state.dart';
+import 'quran.dart';
 
 /// Sample data so every screen can be tried before the backend exists.
 /// Course content follows the academy website; people are made-up examples.
@@ -116,6 +117,20 @@ class SampleData {
     s.payments.addAll([
       FeePayment(id: 'p1', studentId: 's2', month: 'ভর্তি ফি', amount: 1000, method: PaymentMethod.bkash, transactionId: 'BK7X2Q9P', status: PaymentStatus.confirmed),
       FeePayment(id: 'p2', studentId: 's2', month: 'নভেম্বর ২০২৬', amount: 500, method: PaymentMethod.nagad, transactionId: 'NG55A1C3'),
+    ]);
+
+
+    // Umar is memorising Amma para (para 30), starting from An-Naba.
+    s.hifzRecords.addAll([
+      HifzRecord(id: 'hz1', studentId: 's3', date: at(-6, 6), kind: HifzKind.sabaq, surah: 78, fromAyah: 1, toAyah: 20, grade: HifzGrade.good, recordedById: 't1'),
+      HifzRecord(id: 'hz2', studentId: 's3', date: at(-5, 6), kind: HifzKind.sabaq, surah: 78, fromAyah: 21, toAyah: 40, grade: HifzGrade.excellent, recordedById: 't1'),
+      HifzRecord(id: 'hz3', studentId: 's3', date: at(-4, 6), kind: HifzKind.sabqi, surah: 78, fromAyah: 1, toAyah: 40, grade: HifzGrade.good, mistakes: 2, recordedById: 't1'),
+      HifzRecord(id: 'hz4', studentId: 's3', date: at(-3, 6), kind: HifzKind.sabaq, surah: 79, fromAyah: 1, toAyah: 26, grade: HifzGrade.fair, mistakes: 4, note: 'মদের দিকে খেয়াল রাখো', recordedById: 't1'),
+      HifzRecord(id: 'hz5', studentId: 's3', date: at(-2, 6), kind: HifzKind.sabaq, surah: 79, fromAyah: 27, toAyah: 46, grade: HifzGrade.repeat, mistakes: 7, recordedById: 't1'),
+      HifzRecord(id: 'hz6', studentId: 's3', date: at(-1, 6), kind: HifzKind.sabaq, surah: 79, fromAyah: 27, toAyah: 46, grade: HifzGrade.good, mistakes: 1, recordedById: 't1'),
+      HifzRecord(id: 'hz7', studentId: 's3', date: at(-1, 6, 30), kind: HifzKind.manzil, surah: 1, fromAyah: 1, toAyah: 7, grade: HifzGrade.excellent, recordedById: 't1'),
+      for (final (i, surah) in [114, 113, 112, 111, 110, 109, 108].indexed)
+        HifzRecord(id: 'hzs$i', studentId: 's1', date: at(-14 + i, 6), kind: HifzKind.sabaq, surah: surah, fromAyah: 1, toAyah: ayahCounts[surah - 1], grade: HifzGrade.good, recordedById: 't1'),
     ]);
 
     s.admissions.add(AdmissionRequest(id: 'ad1', name: 'আয়েশা (নমুনা)', phone: '01600000009', courseId: 'alema', gender: BatchGender.sisters, requestedAt: at(-1, 15)));
