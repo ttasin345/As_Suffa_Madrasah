@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/live.dart';
+import '../achievements_screen.dart';
 import '../hifz_screens.dart';
 import '../messages_screen.dart';
 import 'fees_screen.dart';
@@ -34,6 +36,7 @@ class _StudentHomeState extends State<StudentHome> {
       appBar: AppBar(
         title: Text(_titles[_tab]),
         actions: [
+          const NotificationBell(),
           IconButton(
             tooltip: 'ফি',
             icon: const Icon(Icons.payments_outlined),
@@ -49,16 +52,23 @@ class _StudentHomeState extends State<StudentHome> {
           ),
         ],
       ),
-      body: pages[_tab],
+      body: RefreshIndicator(onRefresh: state.refresh, child: pages[_tab]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'হোম'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), label: 'কোর্স'),
-          NavigationDestination(icon: Icon(Icons.assignment_outlined), label: 'কাজ'),
-          NavigationDestination(icon: Icon(Icons.grade_outlined), label: 'ফলাফল'),
-          NavigationDestination(icon: Icon(Icons.chat_outlined), label: 'বার্তা'),
+        destinations: [
+          const NavigationDestination(icon: Icon(Icons.home_outlined), label: 'হোম'),
+          const NavigationDestination(icon: Icon(Icons.menu_book_outlined), label: 'কোর্স'),
+          const NavigationDestination(icon: Icon(Icons.assignment_outlined), label: 'কাজ'),
+          const NavigationDestination(icon: Icon(Icons.grade_outlined), label: 'ফলাফল'),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: state.unreadMessages > 0,
+              label: Text(bn(state.unreadMessages)),
+              child: const Icon(Icons.chat_outlined),
+            ),
+            label: 'বার্তা',
+          ),
         ],
       ),
     );
@@ -79,9 +89,11 @@ class _HomeTab extends StatelessWidget {
         .where((h) => state.submissionOf(h.id, me.id) == null)
         .toList();
     final news = state.announcementsFor(me);
+    _celebrateNewBadges(context);
 
     return ListView(
       children: [
+        LiveNowBanner(sessions: state.upcomingSessionsFor(me)),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           child: Text('আসসালামু আলাইকুম, ${me.name}',
@@ -89,6 +101,7 @@ class _HomeTab extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         HifzSummaryCard(student: me),
+        AchievementsStrip(student: me),
         const SectionTitle('আসন্ন ক্লাস'),
         if (classes.isEmpty) const EmptyNote('কোনো ক্লাস নির্ধারিত নেই'),
         for (final s in classes) ClassCard(session: s),
@@ -112,6 +125,21 @@ class _HomeTab extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Shows a celebration once for each badge earned since the last visit.
+void _celebrateNewBadges(BuildContext context) {
+  final state = AppScope.of(context);
+  final fresh = state.newBadges;
+  if (fresh.isEmpty) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    if (!context.mounted || state.newBadges.isEmpty) return;
+    state.markSeen(fresh.map((a) => a.key));
+    await showCelebration(context,
+        emoji: '🏆',
+        title: fresh.map((a) => a.title.replaceFirst('নতুন অর্জন: ', '')).join('\n'),
+        subtitle: 'নতুন ব্যাজ অর্জন করেছেন');
+  });
 }
 
 class _CoursesTab extends StatelessWidget {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
 import '../../widgets/recorder.dart';
+import '../../widgets/live.dart';
 import '../hifz_screens.dart';
 import '../manage_screens.dart';
 import '../messages_screen.dart';
@@ -33,6 +34,7 @@ class _TeacherHomeState extends State<TeacherHome> {
       appBar: AppBar(
         title: Text(_titles[_tab]),
         actions: [
+          const NotificationBell(),
           IconButton(
             tooltip: 'হিফজের অগ্রগতি',
             icon: const Icon(Icons.auto_stories_outlined),
@@ -44,7 +46,7 @@ class _TeacherHomeState extends State<TeacherHome> {
           IconButton(tooltip: 'বের হোন', icon: const Icon(Icons.logout), onPressed: state.signOut),
         ],
       ),
-      body: pages[_tab],
+      body: RefreshIndicator(onRefresh: state.refresh, child: pages[_tab]),
       floatingActionButton: switch (_tab) {
         0 => FloatingActionButton.extended(
             icon: const Icon(Icons.add),
@@ -62,12 +64,19 @@ class _TeacherHomeState extends State<TeacherHome> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.videocam_outlined), label: 'ক্লাস'),
-          NavigationDestination(icon: Icon(Icons.assignment_outlined), label: 'কাজ'),
-          NavigationDestination(icon: Icon(Icons.video_library_outlined), label: 'পাঠ'),
-          NavigationDestination(icon: Icon(Icons.campaign_outlined), label: 'নোটিশ'),
-          NavigationDestination(icon: Icon(Icons.chat_outlined), label: 'বার্তা'),
+        destinations: [
+          const NavigationDestination(icon: Icon(Icons.videocam_outlined), label: 'ক্লাস'),
+          const NavigationDestination(icon: Icon(Icons.assignment_outlined), label: 'কাজ'),
+          const NavigationDestination(icon: Icon(Icons.video_library_outlined), label: 'পাঠ'),
+          const NavigationDestination(icon: Icon(Icons.campaign_outlined), label: 'নোটিশ'),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: state.unreadMessages > 0,
+              label: Text(bn(state.unreadMessages)),
+              child: const Icon(Icons.chat_outlined),
+            ),
+            label: 'বার্তা',
+          ),
         ],
       ),
     );

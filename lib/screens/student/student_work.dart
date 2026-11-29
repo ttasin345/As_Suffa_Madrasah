@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/live.dart';
 import '../../widgets/recorder.dart';
 
 /// Homework and quizzes for the signed-in student.
@@ -219,7 +220,17 @@ class _QuizScreenState extends State<QuizScreen> {
                   : () async {
                       final score = await AppScope.of(context).submitQuiz(
                           q, [for (var i = 0; i < q.questions.length; i++) _answers[i]!]);
-                      if (score != null && mounted) setState(() => _score = score);
+                      if (score == null || !context.mounted) return;
+                      setState(() => _score = score);
+                      final total = q.questions.length;
+                      await showCelebration(context,
+                          emoji: score == total ? '🎯' : score * 2 >= total ? '🌟' : '💪',
+                          title: 'আপনার নম্বর ${bn(score)}/${bn(total)}',
+                          subtitle: score == total
+                              ? 'সব উত্তর সঠিক!'
+                              : score * 2 >= total
+                                  ? 'ভালো হয়েছে, আরও চেষ্টা করুন'
+                                  : 'হতাশ হবেন না, পাঠটি আবার দেখুন');
                     },
               child: const Text('জমা দিন'),
             ),
