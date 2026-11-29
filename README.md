@@ -21,7 +21,7 @@ Each GitHub build makes both: `as-suffah-app` and `as-suffah-student-app` under 
 - Class countdowns ("১২ মিনিট পর") and a red "এখন চলছে" (live now) label, plus a banner on the student's home page while their class is on.
 
 **Students**
-- Sign in with a phone number. A demo list also lets you try the app as any role.
+- Sign in with a one-time code sent by email, with a Google account, or with a phone number. A demo list also lets you try the app as any role.
 - Apply for admission from the app (this replaces the Google Form).
 - Home: upcoming live classes with a "Join" button, homework still due, and notices.
 - Courses: each course is split into semesters/stages and lessons, with recordings and PDF notes.
@@ -61,6 +61,7 @@ The app saves its data in **Supabase**, and its files (recordings, PDF notes) in
 - `supabase/migrations/0004_live.sql`: switches on live updates for the app's tables, and adds the weekly hifz leaderboard.
 - `supabase/migrations/0005_push.sql`: decides who gets a phone notification for what, queues it, and sends class reminders every 5 minutes.
 - `supabase/migrations/0006_office.sql`: lets the office record a fee paid in cash (confirmed straight away, and the student is told), and refuses a second attempt at the same quiz.
+- `supabase/migrations/0007_email_login.sql`: sign in with an email code or a Google account as well as a phone number. The office can give each person an email; whoever proves they own it gets that person's account.
 - `supabase/seed.sql`: the two courses from the website, and the first office account.
 - `supabase/functions/files`: hands out short-lived upload and download links for R2.
 - `supabase/functions/push`: sends the queued phone notifications through Firebase Cloud Messaging.

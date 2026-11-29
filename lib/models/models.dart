@@ -16,12 +16,16 @@ class AppUser {
     required this.phone,
     required this.role,
     this.batchIds = const [],
+    this.email,
   });
 
   final String id;
   final String name;
   final String phone;
   final UserRole role;
+
+  /// Email they can sign in with (by code or Google), if the office gave one.
+  final String? email;
 
   /// Batches the student studies in, or the teacher teaches.
   final List<String> batchIds;
@@ -266,11 +270,15 @@ class AdmissionRequest {
     required this.gender,
     required this.requestedAt,
     this.status = AdmissionStatus.pending,
+    this.email,
   });
 
   final String id;
   final String name;
   final String phone;
+
+  /// Optional: lets the student sign in by email or Google once approved.
+  final String? email;
   final String courseId;
   final BatchGender gender;
   final DateTime requestedAt;
@@ -280,9 +288,12 @@ class AdmissionRequest {
 /// A phone number the office has allowed to sign in (teachers, the office,
 /// and approved students who have not signed in yet).
 class AllowedPerson {
-  const AllowedPerson({required this.phone, required this.name, required this.role, this.batchId});
+  const AllowedPerson({required this.phone, required this.name, required this.role, this.batchId, this.email});
 
   final String phone;
+
+  /// Optional: they can also sign in with this email (code or Google).
+  final String? email;
   final String name;
   final UserRole role;
 

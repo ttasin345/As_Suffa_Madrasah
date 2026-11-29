@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
+import '../config.dart';
 import 'achievements.dart';
 import 'push.dart';
 
@@ -30,6 +31,36 @@ class Backend {
 
   Future<void> verifyCode(String phone, String code) =>
       client.auth.verifyOTP(phone: '+$phone', token: code, type: OtpType.sms);
+
+  /// Sends a one-time code to [email]. A new email gets an account too, but it
+  /// only becomes a madrasah account if the office added that email.
+  Future<void> sendEmailCode(String email) =>
+      client.auth.signInWithOtp(email: email, shouldCreateUser: true);
+
+  Future<void> verifyEmailCode(String email, String code) =>
+      client.auth.verifyOTP(email: email, token: code, type: OtpType.email);
+
+  /// Opens Google's account chooser in the browser. Google then opens the app
+  /// again and [signedIn] fires.
+  Future<void> signInWithGoogle() => client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: Config.authRedirect,
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+
+  /// Fires when someone finishes signing in outside the app (Google).
+  Stream<void> get signedIn =>
+      client.auth.onAuthStateChange.where((s) => s.event == AuthChangeEvent.signedIn);
+
+  /// Why a signed-in person has no account: 'taken' when their email or number
+  /// already belongs to an account opened another way, otherwise 'unknown'.
+  Future<String> signInProblem() async {
+    try {
+      return await client.rpc('my_sign_in_problem') as String? ?? 'unknown';
+    } catch (_) {
+      return 'unknown'; // database update 0007 not run yet
+    }
+  }
 
   Future<void> signOut() async {
     await push?.unregister(client);
@@ -113,6 +144,7 @@ class Backend {
           id: p['id'] as String,
           name: p['name'] as String,
           phone: p['phone'] as String,
+          email: p['email'] as String?,
           role: UserRole.values.byName(p['role'] as String),
           batchIds: {
             for (final m in members)
@@ -220,6 +252,7 @@ class Backend {
             id: r['id'] as String,
             name: r['name'] as String,
             phone: r['phone'] as String,
+            email: r['email'] as String?,
             courseId: r['course_id'] as String,
             gender: r['gender'] == 'sisters' ? BatchGender.sisters : BatchGender.brothers,
             requestedAt: DateTime.parse(r['requested_at'] as String).toLocal(),
@@ -231,6 +264,7 @@ class Backend {
         for (final a in allowed)
           AllowedPerson(
             phone: a['phone'] as String,
+            email: a['email'] as String?,
             name: a['name'] as String,
             role: UserRole.values.byName(a['role'] as String),
             batchId: a['batch_id'] as String?,
@@ -296,12 +330,14 @@ class Backend {
 
   // ---------- writing ----------
 
-  Future<void> requestAdmission(String name, String phone, String courseId, BatchGender gender) =>
+  Future<void> requestAdmission(String name, String phone, String courseId, BatchGender gender, {String? email}) =>
       client.from('admission_requests').insert({
         'name': name,
         'phone': phone,
         'course_id': courseId,
         'gender': gender.name,
+        // Left out when empty, so the form keeps working before database update 0007.
+        'email': ?email,
       });
 
   Future<void> submitHomework(String homeworkId, String content) =>
@@ -396,13 +432,14 @@ class Backend {
 
   // ---------- office: people, batches ----------
 
-  Future<void> addAllowedPerson(String phone, String name, UserRole role) =>
-      client.from('allowed_people').upsert({'phone': phone, 'name': name, 'role': role.name});
+  /// An empty [email] leaves any email already saved for that number as it is.
+  Future<void> addAllowedPerson(String phone, String name, UserRole role, {String? email}) =>
+      client.from('allowed_people').upsert({'phone': phone, 'name': name, 'role': role.name, 'email': ?email});
 
   /// Lets a new student sign in; they join [batchId] at their first sign-in.
-  Future<void> allowStudent(String phone, String name, String batchId) => client
+  Future<void> allowStudent(String phone, String name, String batchId, {String? email}) => client
       .from('allowed_people')
-      .upsert({'phone': phone, 'name': name, 'role': 'student', 'batch_id': batchId});
+      .upsert({'phone': phone, 'name': name, 'role': 'student', 'batch_id': batchId, 'email': ?email});
 
   Future<void> addToBatch(String studentId, String batchId) => client
       .from('batch_members')

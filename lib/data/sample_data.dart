@@ -69,10 +69,10 @@ class SampleData {
     ]);
 
     s.users.addAll(const [
-      AppUser(id: 's1', name: 'আব্দুর রহমান (নমুনা ছাত্র)', phone: '01700000001', role: UserRole.student, batchIds: ['b1']),
+      AppUser(id: 's1', name: 'আব্দুর রহমান (নমুনা ছাত্র)', phone: '01700000001', email: 'student@example.com', role: UserRole.student, batchIds: ['b1']),
       AppUser(id: 's2', name: 'ফাতিমা (নমুনা ছাত্রী)', phone: '01700000002', role: UserRole.student, batchIds: ['b2']),
       AppUser(id: 's3', name: 'উমর (নমুনা ছাত্র)', phone: '01700000003', role: UserRole.student, batchIds: ['b1']),
-      AppUser(id: 't1', name: 'উস্তাদ (নমুনা শিক্ষক)', phone: '01800000001', role: UserRole.teacher, batchIds: ['b1']),
+      AppUser(id: 't1', name: 'উস্তাদ (নমুনা শিক্ষক)', phone: '01800000001', email: 'teacher@example.com', role: UserRole.teacher, batchIds: ['b1']),
       AppUser(id: 't2', name: 'উস্তাযা (নমুনা শিক্ষিকা)', phone: '01800000002', role: UserRole.teacher, batchIds: ['b2']),
       AppUser(id: 'ad1', name: 'প্রিন্সিপাল (নমুনা)', phone: '01900000001', role: UserRole.admin),
     ]);
