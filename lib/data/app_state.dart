@@ -66,12 +66,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> start() async {
     final b = backend;
     if (b == null) return;
-    await _guard(() async {
+    _listenForSignIn();
+    final ok = await _guard(() async {
       courses
         ..clear()
         ..addAll(await b.loadCourses());
       if (b.userId != null) await _reload();
     });
+    // Signed in (e.g. Google finished while the app was closed) but no account:
+    // sign out and say why, as a normal sign-in would.
+    if (ok && b.userId != null && currentUser == null) {
+      await _finishSignIn(null);
+      return;
+    }
     _afterSignIn();
   }
 
@@ -161,6 +168,25 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (text.contains('fee_payments_method_check') || text.contains('row-level security policy for table "fee_payments"')) {
       return 'ক্যাশ ফি রাখতে ডাটাবেস আপডেট (0006_office.sql) চালু করতে হবে';
     }
+    if (text.contains('allowed_people_email_key') || text.contains('profiles_email_key')) {
+      return 'এই ইমেইলটি অন্য একজনকে দেওয়া আছে';
+    }
+    if (text.contains('email_lower')) return 'সঠিক ইমেইল দিন';
+    if (text.contains("'email' column") || text.contains('column') && text.contains('email') && text.contains('does not exist')) {
+      return 'ইমেইল রাখতে ডাটাবেস আপডেট (0007_email_login.sql) চালু করতে হবে';
+    }
+    if (text.contains('rate limit') || text.contains('over_email_send_rate_limit') || text.contains('For security purposes')) {
+      return 'অনেকবার কোড চাওয়া হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।';
+    }
+    if (text.contains('not authorized') && text.contains('mail')) {
+      return 'ইমেইলে কোড পাঠানো এখনো চালু হয়নি। অফিসে জানান (SETUP.md: ইমেইল পাঠানো)।';
+    }
+    if (text.contains('provider is not enabled') || text.contains('Unsupported provider')) {
+      return 'এই পদ্ধতিতে প্রবেশ এখনো চালু হয়নি। অফিসে জানান।';
+    }
+    if (text.contains('Signups not allowed')) {
+      return 'নতুন প্রবেশ বন্ধ আছে। অফিসে জানান (Supabase: Allow new users to sign up)।';
+    }
     if (text.contains('Token has expired') || text.contains('invalid')) {
       return 'কোডটি সঠিক নয় বা মেয়াদ শেষ';
     }
@@ -179,26 +205,75 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Future<bool> sendCode(String phone) => _guard(() => backend!.sendCode(phone));
 
   /// Returns true when the person is signed in and has an approved profile.
-  Future<bool> verifyCode(String phone, String code) async {
-    final ok = await _guard(() async {
-      await backend!.verifyCode(phone, code);
-      await _reload();
+  Future<bool> verifyCode(String phone, String code) =>
+      _finishSignIn(() => backend!.verifyCode(phone, code));
+
+  Future<bool> sendEmailCode(String email) => _guard(() => backend!.sendEmailCode(normalizeEmail(email)));
+
+  /// Returns true when the person is signed in and has an approved profile.
+  Future<bool> verifyEmailCode(String email, String code) =>
+      _finishSignIn(() => backend!.verifyEmailCode(normalizeEmail(email), code));
+
+  /// Opens Google in the browser. The sign-in finishes when Google opens the
+  /// app again (see [_listenForSignIn]).
+  Future<bool> signInWithGoogle() => _guard(() => backend!.signInWithGoogle());
+
+  bool _signingIn = false;
+
+  /// True when the last sign-in got through (right code, or Google said yes)
+  /// but was turned away: not added by the office, or staff in the students' app.
+  bool turnedAway = false;
+  StreamSubscription<void>? _signInEvents;
+
+  /// Google sign-in finishes outside the app: catch it when the app reopens.
+  void _listenForSignIn() {
+    final b = backend;
+    if (b == null || _signInEvents != null) return;
+    _signInEvents = b.signedIn.listen((_) {
+      if (currentUser == null && !_signingIn) unawaited(_finishSignIn(null));
     });
-    _afterSignIn();
-    if (ok && currentUser == null) {
-      error = 'এই নম্বরটি এখনো অনুমোদিত হয়নি। ভর্তির আবেদন করুন বা অফিসে যোগাযোগ করুন।';
-      await backend!.signOut();
-      notifyListeners();
-      return false;
-    }
-    if (ok && studentApp && currentUser!.role != UserRole.student) {
-      await signOut();
-      error = staffInStudentApp;
-      notifyListeners();
-      return false;
-    }
-    return ok;
   }
+
+  /// After a code is checked (or Google has said yes): loads the account and
+  /// turns away anyone the office has not added, and staff in the students' app.
+  Future<bool> _finishSignIn(Future<void> Function()? verify) async {
+    if (_signingIn) return false;
+    _signingIn = true;
+    turnedAway = false;
+    try {
+      final ok = await _guard(() async {
+        if (verify != null) await verify();
+        await _reload();
+      });
+      if (!ok) return false;
+      if (currentUser == null) {
+        final problem = await backend!.signInProblem();
+        await _guard(backend!.signOut);
+        turnedAway = true;
+        error = problem == 'taken' ? alreadyOpenedOtherWay : notApproved;
+        notifyListeners();
+        return false;
+      }
+      if (studentApp && currentUser!.role != UserRole.student) {
+        await signOut();
+        turnedAway = true;
+        error = staffInStudentApp;
+        notifyListeners();
+        return false;
+      }
+      _afterSignIn();
+      notifyListeners();
+      return true;
+    } finally {
+      _signingIn = false;
+    }
+  }
+
+  static const notApproved =
+      'এই ইমেইল বা নম্বরটি এখনো অনুমোদিত হয়নি। ভর্তির আবেদন করুন বা অফিসে যোগাযোগ করুন।';
+
+  static const alreadyOpenedOtherWay =
+      'আপনার অ্যাকাউন্ট আগে অন্যভাবে (মোবাইল নম্বর বা অন্য ইমেইল দিয়ে) খোলা হয়েছে। সেভাবেই প্রবেশ করুন, অথবা অফিসে যোগাযোগ করুন।';
 
   static const staffInStudentApp =
       'এই অ্যাপটি শুধু শিক্ষার্থীদের জন্য। শিক্ষক ও অফিসের কাজের জন্য মূল আস-সুফফাহ অ্যাপটি ব্যবহার করুন।';
@@ -447,12 +522,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     required String phone,
     required String courseId,
     required BatchGender gender,
+    String? email,
   }) {
+    final mail = email == null || email.trim().isEmpty ? null : normalizeEmail(email);
     if (isDemo) {
       admissions.add(AdmissionRequest(
         id: 'ad${admissions.length + 1}',
         name: name,
         phone: phone,
+        email: mail,
         courseId: courseId,
         gender: gender,
         requestedAt: DateTime.now(),
@@ -461,7 +539,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return Future.value(true);
     }
     // No reload: the applicant is not signed in and cannot read anything back.
-    return _guard(() => backend!.requestAdmission(name, phone, courseId, gender));
+    return _guard(() => backend!.requestAdmission(name, phone, courseId, gender, email: mail));
   }
 
   // ---------- teacher actions ----------
@@ -600,6 +678,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         id: 's${users.length + 1}',
         name: r.name,
         phone: r.phone,
+        email: r.email,
         role: UserRole.student,
         batchIds: [batchId],
       ));
@@ -614,12 +693,26 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   // ---------- office: people and batches ----------
 
-  Future<bool> addAllowedPerson(String phone, String name, UserRole role) {
+  /// [email] is optional: with it, the person can also sign in by email code or Google.
+  Future<bool> addAllowedPerson(String phone, String name, UserRole role, {String? email}) {
+    final mail = email == null || email.trim().isEmpty ? null : normalizeEmail(email);
+    if (mail != null && !_emailFree(mail, phone)) return Future.value(false);
     if (isDemo) {
       allowedPeople.removeWhere((p) => p.phone == phone);
-      allowedPeople.add(AllowedPerson(phone: phone, name: name, role: role));
+      allowedPeople.add(AllowedPerson(phone: phone, name: name, role: role, email: mail));
     }
-    return _save((b) => b.addAllowedPerson(normalizePhone(phone), name, role));
+    return _save((b) => b.addAllowedPerson(normalizePhone(phone), name, role, email: mail));
+  }
+
+  /// False (with a message) when [email] already belongs to someone with another number.
+  bool _emailFree(String email, String phone) {
+    final number = normalizePhone(phone);
+    final taken = allowedPeople.any((p) => p.email == email && normalizePhone(p.phone) != number) ||
+        users.any((u) => u.email == email && normalizePhone(u.phone) != number);
+    if (!taken) return true;
+    error = 'এই ইমেইলটি অন্য একজনকে দেওয়া আছে';
+    notifyListeners();
+    return false;
   }
 
   Future<bool> removeAllowedPerson(AllowedPerson p) {
@@ -629,8 +722,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Puts a student in a batch: an existing student joins straight away; a new
   /// number may sign in and joins [batchId] at the first sign-in.
-  Future<bool> addStudent({required String name, required String phone, required String batchId}) async {
+  Future<bool> addStudent({required String name, required String phone, required String batchId, String? email}) async {
     final number = normalizePhone(phone);
+    final mail = email == null || email.trim().isEmpty ? null : normalizeEmail(email);
     final existing = users.where((u) => normalizePhone(u.phone) == number).toList();
     if (existing.isNotEmpty && existing.first.role != UserRole.student) {
       error = 'এই নম্বরটি একজন ${existing.first.role == UserRole.teacher ? 'শিক্ষকের' : 'অফিস সদস্যের'}। অন্য নম্বর দিন।';
@@ -638,16 +732,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return false;
     }
     if (existing.isNotEmpty) return addToBatch(existing.first, batchId);
+    if (mail != null && !_emailFree(mail, number)) return false;
     if (isDemo) {
       users.add(AppUser(
         id: 's${users.length + 1}-${DateTime.now().microsecondsSinceEpoch}',
         name: name,
         phone: phone,
+        email: mail,
         role: UserRole.student,
         batchIds: [batchId],
       ));
     }
-    return _save((b) => b.allowStudent(number, name, batchId));
+    return _save((b) => b.allowStudent(number, name, batchId, email: mail));
   }
 
   Future<bool> addToBatch(AppUser student, String batchId) {
@@ -671,7 +767,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void _demoSetBatches(AppUser u, List<String> batchIds) {
     final i = users.indexWhere((x) => x.id == u.id);
     if (i < 0) return;
-    users[i] = AppUser(id: u.id, name: u.name, phone: u.phone, role: u.role, batchIds: batchIds);
+    users[i] = AppUser(id: u.id, name: u.name, phone: u.phone, email: u.email, role: u.role, batchIds: batchIds);
     if (currentUser?.id == u.id) currentUser = users[i];
   }
 
@@ -700,7 +796,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (u.role != UserRole.teacher) continue;
       final ids = u.batchIds.where((id) => id != batchId).toList();
       if (u.id == teacherId) ids.add(batchId);
-      users[i] = AppUser(id: u.id, name: u.name, phone: u.phone, role: u.role, batchIds: ids);
+      users[i] = AppUser(id: u.id, name: u.name, phone: u.phone, email: u.email, role: u.role, batchIds: ids);
       if (currentUser?.id == u.id) currentUser = users[i];
     }
   }
@@ -829,6 +925,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _stopLive();
+    unawaited(_signInEvents?.cancel());
     super.dispose();
   }
 

@@ -1,6 +1,8 @@
 -- Minimal stand-in for the parts of Supabase the migration relies on (test only).
 create schema auth;
-create table auth.users (id uuid primary key default gen_random_uuid(), phone text unique);
+-- Rows inserted with only a phone count as a confirmed phone sign-in, like the older tests expect.
+create table auth.users (id uuid primary key default gen_random_uuid(), phone text unique,
+  phone_confirmed_at timestamptz default now(), email text unique, email_confirmed_at timestamptz);
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create publication supabase_realtime;
 do $$ begin

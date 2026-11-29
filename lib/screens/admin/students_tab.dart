@@ -24,11 +24,15 @@ class _StudentsTabState extends State<StudentsTab> {
     final state = AppScope.of(context);
     if (_batchId != null && !state.batches.any((b) => b.id == _batchId)) _batchId = null;
     final q = _query.trim().toLowerCase();
-    bool matches(String name, String phone) =>
-        q.isEmpty || name.toLowerCase().contains(q) || phone.contains(q) || normalizePhone(phone).contains(q);
+    bool matches(String name, String phone, [String? email]) =>
+        q.isEmpty ||
+        name.toLowerCase().contains(q) ||
+        phone.contains(q) ||
+        normalizePhone(phone).contains(q) ||
+        (email?.contains(q) ?? false);
 
     final students = state.usersWithRole(UserRole.student)
-        .where((s) => (_batchId == null || s.batchIds.contains(_batchId)) && matches(s.name, s.phone))
+        .where((s) => (_batchId == null || s.batchIds.contains(_batchId)) && matches(s.name, s.phone, s.email))
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
     final signedIn = state.users.map((u) => normalizePhone(u.phone)).toSet();
@@ -37,7 +41,7 @@ class _StudentsTabState extends State<StudentsTab> {
             p.role == UserRole.student &&
             !signedIn.contains(normalizePhone(p.phone)) &&
             (_batchId == null || p.batchId == _batchId) &&
-            matches(p.name, p.phone))
+            matches(p.name, p.phone, p.email))
         .toList();
 
     return ListView(
@@ -48,7 +52,7 @@ class _StudentsTabState extends State<StudentsTab> {
           child: TextField(
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.search),
-              hintText: 'নাম বা নম্বর দিয়ে খুঁজুন',
+              hintText: 'নাম, নম্বর বা ইমেইল দিয়ে খুঁজুন',
               border: OutlineInputBorder(),
               isDense: true,
             ),
@@ -101,6 +105,7 @@ class _StudentsTabState extends State<StudentsTab> {
               title: Text(p.name),
               subtitle: Text([
                 bn(p.phone),
+                if (p.email != null) p.email!,
                 if (p.batchId != null && state.batches.any((b) => b.id == p.batchId)) state.batchById(p.batchId!).name,
               ].join(' • ')),
               trailing: IconButton(
@@ -130,12 +135,14 @@ class AddStudentScreen extends StatefulWidget {
 class _AddStudentScreenState extends State<AddStudentScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
+  final _email = TextEditingController();
   String? _batchId;
 
   @override
   void dispose() {
     _name.dispose();
     _phone.dispose();
+    _email.dispose();
     super.dispose();
   }
 
@@ -180,6 +187,20 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                 style: TextStyle(color: known.first.role == UserRole.student ? null : Colors.red.shade700),
               ),
             ),
+          if (known.isEmpty) ...[
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('student-email'),
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: 'ইমেইল (ঐচ্ছিক)',
+                helperText: 'দিলে এই ইমেইলে কোড বা Google দিয়েও প্রবেশ করতে পারবে',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           if (batches.isNotEmpty)
             DropdownButtonFormField<String>(
@@ -194,7 +215,7 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
               onChanged: (v) => setState(() => _batchId = v),
             ),
           const SizedBox(height: 8),
-          const Text('শিক্ষার্থী এই নম্বর দিয়ে প্রথমবার প্রবেশ করলেই ব্যাচে যুক্ত হয়ে যাবে।'),
+          const Text('শিক্ষার্থী এই নম্বর বা ইমেইল দিয়ে প্রথমবার প্রবেশ করলেই ব্যাচে যুক্ত হয়ে যাবে।'),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: batches.isEmpty || state.loading
@@ -217,8 +238,16 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('সঠিক মোবাইল নম্বর দিন')));
                       return;
                     }
+                    final email = existing.isEmpty ? _email.text.trim() : '';
+                    if (email.isNotEmpty && !isValidEmail(email)) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('সঠিক ইমেইল দিন, অথবা ঘরটি খালি রাখুন')));
+                      return;
+                    }
                     final ok = await state.addStudent(
-                        name: name.isEmpty ? existing.first.name : name, phone: _phone.text.trim(), batchId: _batchId!);
+                        name: name.isEmpty ? existing.first.name : name,
+                        phone: _phone.text.trim(),
+                        email: email,
+                        batchId: _batchId!);
                     if (!ok || !context.mounted) return;
                     Navigator.of(context).pop();
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('শিক্ষার্থী যোগ হয়েছে')));

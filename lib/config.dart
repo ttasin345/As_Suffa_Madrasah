@@ -26,6 +26,12 @@ class Config {
 
   static bool get hasBackend => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
+  /// Where Google sends people back after they choose their account. Each app
+  /// has its own address (set in android/app/build.gradle.kts), so the right
+  /// app opens when both are installed. Both must be listed in Supabase under
+  /// Authentication > URL Configuration > Redirect URLs (see SETUP.md).
+  static String get authRedirect => studentApp ? 'assuffah-student://login' : 'assuffah://login';
+
   // ---------- phone notifications (Firebase Cloud Messaging) ----------
   //
   // Copy these from Firebase console > Project settings > General > Your apps
@@ -86,3 +92,10 @@ String normalizePhone(String input) {
   if (digits.startsWith('01') && digits.length == 11) digits = '88$digits';
   return digits;
 }
+
+/// Emails are compared in lower case, without spaces around them.
+String normalizeEmail(String input) => input.trim().toLowerCase();
+
+/// A rough check that catches typing mistakes, not a full validation.
+bool isValidEmail(String input) =>
+    RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(normalizeEmail(input));

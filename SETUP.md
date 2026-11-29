@@ -11,10 +11,11 @@ Already done (project `ftywzpjdhhmupkgcyrap`):
 
 Still for you to do:
 
-1. Turn on Phone sign-in and add test numbers (free) → step 3
-2. Turn on R2 in Cloudflare (card needed, stays free), then create the bucket and an API token → step 4
-3. Add the 4 R2 secrets to the `files` function → step 5, part 3. Until then, uploads and downloads answer "file storage is not set up yet" and everything else works.
-4. Phone notifications (free, Firebase) → step 9. Until then, the app works as before and shows news only while it is open.
+1. Run [`supabase/migrations/0007_email_login.sql`](supabase/migrations/0007_email_login.sql) once in the SQL Editor, so people can sign in by email or Google → step 2
+2. Turn on sign-in by email code (free, needs a Gmail app password) and by Google (free) → step 3
+3. Turn on R2 in Cloudflare (card needed, stays free), then create the bucket and an API token → step 4
+4. Add the 4 R2 secrets to the `files` function → step 5, part 3. Until then, uploads and downloads answer "file storage is not set up yet" and everything else works.
+5. Phone notifications (free, Firebase) → step 9. Until then, the app works as before and shows news only while it is open.
 
 Everything else (tables, rules, courses, the first office account, and all the app screens) is already done.
 
@@ -33,7 +34,7 @@ Nothing, if you stay within the free limits:
 
 - **Supabase free plan:** 500 MB database, 50,000 monthly users and 500,000 Edge Function calls a month. A free project pauses after a week with no use. Click **Restore** in the dashboard to wake it.
 - **Cloudflare R2 free tier:** 10 GB of storage, 1 million uploads and 10 million downloads a month, and no fee for downloads.
-- **Sign-in:** free with Supabase test phone numbers (step 3). Real SMS is the only paid part, and it can wait until launch.
+- **Sign-in:** free by email code (sent through your Gmail, up to about 500 emails a day) and by Google. Phone sign-in is free only for Supabase test numbers; real SMS is paid, and the app doesn't need it.
 
 ## 1. Create the Supabase project
 
@@ -47,11 +48,66 @@ Nothing, if you stay within the free limits:
 
 This creates every table and access rule, adds both courses with their lessons, and makes the principal's number from the website (01758-112060) the first office account. To use a different number, change `8801758112060` near the end before you run it.
 
-## 3. Turn on phone sign-in (free while developing)
+**Already ran it before email sign-in existed?** Paste and run just [`supabase/migrations/0007_email_login.sql`](supabase/migrations/0007_email_login.sql). It is safe to run more than once, and the apps already on phones keep working.
+
+## 3. Turn on sign-in
+
+There are three ways in. Each person still has to be added by the office first (or approved from an admission), with their phone number and, for email or Google, their email.
+
+| Way in | Cost | What people do |
+|---|---|---|
+| **Google** | Free | Tap **Google দিয়ে প্রবেশ করুন**, pick their Gmail. No code to type. |
+| **Email code** | Free | Type their email, get a 6-digit code by email, type it in. |
+| **Phone code** | SMS is paid | Only Supabase test numbers work for free. |
+
+People sign in with the email the office saved for them. If someone already signed in one way (say, by phone), their account stays with that way.
+
+### 3a. Email codes
+
+Supabase's built-in email only sends to members of your Supabase team, so connect your own Gmail to send codes to everyone.
+
+1. **Make a Gmail app password.** In your Google account, turn on **2-Step Verification** (<https://myaccount.google.com/signinoptions/two-step-verification>), then open <https://myaccount.google.com/apppasswords>, type the name `Supabase`, and click **Create**. Copy the 16-letter password.
+2. **Connect it to Supabase.** Go to **Authentication → Emails → SMTP Settings** (on some dashboards: **Project Settings → Authentication → SMTP**), switch on **Enable custom SMTP**, and fill in:
+   - Sender email: your Gmail address. Sender name: `আস-সুফফাহ`
+   - Host: `smtp.gmail.com`, Port: `465`
+   - Username: your Gmail address. Password: the 16-letter app password
+   Click **Save**.
+3. **Put the code in the emails.** Still in **Authentication → Emails**, open the **Magic Link** template and replace its body with the text below, then do the same for the **Confirm signup** template (new people get that one the first time). Save each.
+
+   ```html
+   <h2>আস-সুফফাহ</h2>
+   <p>আপনার প্রবেশ কোড: <strong style="font-size:24px">{{ .Token }}</strong></p>
+   <p>কোডটি অ্যাপে লিখুন। আপনি না চাইলে এই ইমেইলটি উপেক্ষা করুন।</p>
+   ```
+
+4. **Check the switches.** In **Authentication → Sign In / Providers**, make sure **Allow new users to sign up** is on and **Email** is on (it is by default). New sign-ups only get an account if the office added that email, so leaving this on is safe.
+5. **Optional:** **Authentication → Rate Limits** sets how many emails go out per hour (30 by default). Raise it if many students sign in at the same time.
+
+### 3b. Google
+
+1. Open <https://console.cloud.google.com>, create a project (for example `assuffah`), and go to **APIs & Services → OAuth consent screen** (or **Google Auth Platform**). Choose **External**, fill in the app name `আস-সুফফাহ`, your email for support and contact, and save. Under **Audience**, click **Publish app** so anyone with a Google account can sign in, not just test users. Only the basic email and profile are used, so Google doesn't need to review it.
+2. Go to **Clients** (or **Credentials → Create credentials → OAuth client ID**), choose **Web application**, and under **Authorized redirect URIs** add exactly:
+
+   ```
+   https://ftywzpjdhhmupkgcyrap.supabase.co/auth/v1/callback
+   ```
+
+   Click **Create** and copy the **Client ID** and **Client secret**.
+3. In Supabase, go to **Authentication → Sign In / Providers → Google**, switch it on, paste the Client ID and Client secret, and save.
+4. In **Authentication → URL Configuration → Redirect URLs**, click **Add URL** and add both of these (one for each app):
+
+   ```
+   assuffah://login
+   assuffah-student://login
+   ```
+
+That's all: the apps open Google in the phone's browser, and Google brings them back to the right app. Nothing about the APK signing key is needed.
+
+### 3c. Phone codes (test numbers only, unless you pay for SMS)
 
 1. Go to **Authentication → Sign In / Providers → Phone** and switch it on.
 2. **While developing (free):** under *Test phone numbers and OTPs*, add the numbers you test with, each with a fixed code, for example `8801758000000=123456`. Those numbers sign in with that code, and no SMS is sent. Supabase still asks you to pick an SMS provider before it saves; choose Twilio and type any placeholder values, because test numbers never use it.
-3. **When you go live (paid):** enter real details for an SMS provider (Twilio, Vonage, MessageBird or Textlocal). Each SMS costs a few taka. The app itself doesn't change.
+3. **If you ever want real SMS (paid):** enter real details for an SMS provider (Twilio, Vonage, MessageBird or Textlocal). Each SMS costs a few taka. The app itself doesn't change.
 
 ## 4. Create the Cloudflare R2 bucket
 
@@ -97,11 +153,11 @@ The phone and PC apps don't need this.
 
 ## 8. First sign-in, then everything else happens in the app
 
-1. Sign in with the principal's number (01758-112060, unless you changed it). While developing, add it as a test number in step 3.
-2. **Teachers tab:** add each teacher's name and number. They can sign in after that.
+1. Sign in with the principal's number (01758-112060, unless you changed it). While developing, add it as a test number in step 3c.
+2. **Teachers tab:** add each teacher's name, number and email. They can sign in after that, by Google or an email code.
 3. **Batches tab:** create the batches (course, brothers or sisters, teacher). Use **Add class** to set class times and Zoom/Meet links. A class can repeat every week.
 4. Teachers then use their own **Lessons** tab to upload recordings and PDFs, and **Homework / Quiz** to set work.
-5. Students apply from the sign-in screen. The office approves them in the **Admissions** tab and picks their batch.
+5. Students apply from the sign-in screen (with their email, so they can sign in by Google or email code). The office approves them in the **Admissions** tab and picks their batch. A student the office adds by hand can be given an email too.
 
 A teacher shows up in the batch's teacher list only after they have signed in once.
 

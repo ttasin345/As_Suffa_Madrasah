@@ -38,11 +38,14 @@ android {
         create("full") {
             dimension = "app"
             manifestPlaceholders["appLabel"] = "আস-সুফফাহ"
+            // Google sign-in comes back to assuffah://login (lib/config.dart, authRedirect).
+            manifestPlaceholders["authScheme"] = "assuffah"
         }
         create("student") {
             dimension = "app"
             applicationIdSuffix = ".student"
             manifestPlaceholders["appLabel"] = "আস-সুফফাহ শিক্ষার্থী"
+            manifestPlaceholders["authScheme"] = "assuffah-student"
         }
     }
 

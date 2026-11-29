@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../config.dart';
 import '../../data/reports.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
@@ -154,6 +155,7 @@ class StaffScreen extends StatelessWidget {
 Future<void> _addPerson(BuildContext context) async {
   final name = TextEditingController();
   final phone = TextEditingController();
+  final email = TextEditingController();
   var role = UserRole.teacher;
   final ok = await showDialog<bool>(
     context: context,
@@ -163,6 +165,12 @@ Future<void> _addPerson(BuildContext context) async {
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: name, decoration: const InputDecoration(labelText: 'নাম')),
           TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'মোবাইল নম্বর')),
+          TextField(
+            controller: email,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            decoration: const InputDecoration(labelText: 'ইমেইল (ঐচ্ছিক)', helperText: 'ইমেইল কোড বা Google দিয়ে প্রবেশের জন্য'),
+          ),
           const SizedBox(height: 12),
           SegmentedButton<UserRole>(
             segments: const [
@@ -181,10 +189,16 @@ Future<void> _addPerson(BuildContext context) async {
     ),
   );
   if (ok == true && name.text.trim().isNotEmpty && phone.text.trim().isNotEmpty && context.mounted) {
-    await AppScope.of(context).addAllowedPerson(phone.text.trim(), name.text.trim(), role);
+    final mail = email.text.trim();
+    if (mail.isNotEmpty && !isValidEmail(mail)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('সঠিক ইমেইল দিন, অথবা ঘরটি খালি রাখুন')));
+    } else {
+      await AppScope.of(context).addAllowedPerson(phone.text.trim(), name.text.trim(), role, email: mail);
+    }
   }
   name.dispose();
   phone.dispose();
+  email.dispose();
 }
 
 class _AdmissionsTab extends StatelessWidget {
@@ -208,6 +222,7 @@ class _AdmissionsTab extends StatelessWidget {
                 Text(r.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                 Text('${state.courseById(r.courseId).title} • ${genderLabel(r.gender)}'),
                 Text('${r.phone} • ${bnDate(r.requestedAt)}'),
+                if (r.email != null) Text(r.email!),
                 const SizedBox(height: 8),
                 Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                   TextButton(onPressed: () => state.rejectAdmission(r), child: const Text('বাতিল')),
@@ -514,7 +529,7 @@ class _PeopleTab extends StatelessWidget {
           ListTile(
             leading: Icon(u.role == UserRole.admin ? Icons.admin_panel_settings_outlined : Icons.co_present_outlined),
             title: Text(u.name),
-            subtitle: Text('${roleLabel(u.role)} • ${u.phone}'),
+            subtitle: Text([roleLabel(u.role), u.phone, if (u.email != null) u.email!].join(' • ')),
           ),
         const SectionTitle('অনুমতি আছে, এখনো প্রবেশ করেননি'),
         if (waiting.isEmpty) const EmptyNote('কেউ অপেক্ষায় নেই'),
@@ -522,7 +537,7 @@ class _PeopleTab extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.hourglass_empty),
             title: Text(p.name),
-            subtitle: Text('${roleLabel(p.role)} • ${p.phone}'),
+            subtitle: Text([roleLabel(p.role), p.phone, if (p.email != null) p.email!].join(' • ')),
             trailing: IconButton(
               tooltip: 'অনুমতি সরান',
               icon: const Icon(Icons.close),
